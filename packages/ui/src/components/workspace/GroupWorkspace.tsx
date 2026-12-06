@@ -410,7 +410,7 @@ export function GroupWorkspace({
     const ro = new ResizeObserver(() => syncHeight());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [chatText, selectedGroupId, focusReading, isCompactMode]);
+  }, [chatText, selectedGroupId, isCompactMode]);
 
   useEffect(() => {
     if (!replyTo) return;
