@@ -70,6 +70,7 @@ async function stageNode(triple) {
   fs.mkdirSync(resDir, { recursive: true });
 
   const local = process.env.DKG_MINI_SIDECAR_NODE?.trim();
+  const bundleNpm = process.env.DKG_MINI_BUNDLE_NPM === '1';
   const npmArchiveDest = path.join(resDir, 'npm-runtime.tar.gz');
   if (local) {
     const version = execFileSync(local, ['--version'], { encoding: 'utf8' }).trim();
@@ -77,13 +78,17 @@ async function stageNode(triple) {
     if (maj < 22 || (maj === 22 && min < 13)) throw new Error(`${local} is ${version}; need >= 22.13`);
     fs.copyFileSync(local, out);
     fs.chmodSync(out, 0o755);
-    const localDir = path.dirname(local);
-    const localNpm = [
-      path.join(localDir, 'node_modules', 'npm'),
-      path.join(localDir, '..', 'lib', 'node_modules', 'npm'),
-    ].find((dir) => fs.existsSync(path.join(dir, 'bin', 'npm-cli.js')));
-    if (localNpm) {
-      packNpmRuntime(localNpm, npmArchiveDest);
+    if (bundleNpm) {
+      const localDir = path.dirname(local);
+      const localNpm = [
+        path.join(localDir, 'node_modules', 'npm'),
+        path.join(localDir, '..', 'lib', 'node_modules', 'npm'),
+      ].find((dir) => fs.existsSync(path.join(dir, 'bin', 'npm-cli.js')));
+      if (localNpm) {
+        packNpmRuntime(localNpm, npmArchiveDest);
+      }
+    } else if (fs.existsSync(npmArchiveDest)) {
+      fs.rmSync(npmArchiveDest, { force: true });
     }
     log(`node ${version} from DKG_MINI_SIDECAR_NODE -> ${path.relative(root, out)}`);
     return;
@@ -112,8 +117,12 @@ async function stageNode(triple) {
   fs.copyFileSync(path.join(cacheDir, member), out);
   fs.chmodSync(out, 0o755);
   fs.copyFileSync(path.join(unpack, 'LICENSE'), path.join(resDir, 'NODE_LICENSE'));
-  packNpmRuntime(path.join(cacheDir, npmMember), npmArchiveDest);
-  log(`node v${NODE_VERSION} (${plat}, sha256 ok) -> ${path.relative(root, out)}`);
+  if (bundleNpm) {
+    packNpmRuntime(path.join(cacheDir, npmMember), npmArchiveDest);
+  } else if (fs.existsSync(npmArchiveDest)) {
+    fs.rmSync(npmArchiveDest, { force: true });
+  }
+  log(`node v${NODE_VERSION} (${plat}, sha256 ok, bundleNpm=${bundleNpm}) -> ${path.relative(root, out)}`);
 }
 
 function packNpmRuntime(npmSrcDir, archiveDest) {

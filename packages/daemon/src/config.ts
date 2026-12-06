@@ -14,6 +14,8 @@ export type AiProviderKind =
   | 'ollama'
   | 'heuristic';
 
+export type DkgTransportMode = 'cloud-relay' | 'byo-remote' | 'local-node';
+
 export interface DaemonConfig {
   host: string;
   port: number;
@@ -24,9 +26,12 @@ export interface DaemonConfig {
   aiProviderApiKey: string;
   ollamaHost: string;
   ollamaModel: string;
+  dkgTransportMode: DkgTransportMode;
+  dkgRelayUrl: string;
   dkgApiUrl: string;
   dkgAuthToken: string;
   dkgContextGraphId: string;
+  blackboxLocalPython: boolean;
   teamSwmPassphrase: string;
   reminderPollMs: number;
   dkgPollMs: number;
@@ -142,9 +147,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): DaemonConfig {
     aiProviderApiKey: env.AI_PROVIDER_API_KEY?.trim() || '',
     ollamaHost: (env.OLLAMA_HOST?.trim() || 'http://127.0.0.1:11434').replace(/\/+$/, ''),
     ollamaModel: env.OLLAMA_MODEL?.trim() || 'llama3.2',
+    dkgTransportMode: (() => {
+      const raw = (env.DKG_TRANSPORT_MODE ?? '').trim().toLowerCase();
+      if (raw === 'local-node' || raw === 'byo-remote' || raw === 'cloud-relay') return raw;
+      return env.DKG_API_URL?.trim() ? 'local-node' : 'cloud-relay';
+    })(),
+    dkgRelayUrl: (env.DKG_RELAY_URL?.trim() || 'https://relay.opendkg.org').replace(/\/+$/, ''),
     dkgApiUrl: (env.DKG_API_URL?.trim() || 'http://127.0.0.1:9200').replace(/\/+$/, ''),
     dkgAuthToken: env.DKG_AUTH_TOKEN?.trim() || '',
     dkgContextGraphId: env.DKG_CONTEXT_GRAPH_ID?.trim() || 'dkg-mini-team',
+    blackboxLocalPython: (env.BLACKBOX_LOCAL_PYTHON ?? '').trim().toLowerCase() === 'true',
     teamSwmPassphrase: env.TEAM_SWM_PASSPHRASE?.trim() || DEFAULT_TEAM_SWM_PASSPHRASE,
     reminderPollMs: 3_000,
     dkgPollMs: 10_000,

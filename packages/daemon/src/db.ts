@@ -2417,7 +2417,7 @@ export class DaemonStore {
   }
 
   // -------------------------------------------------------------------------
-  // Telegram-style Groups, Roles, Join Requests & Multi-Agent Discussions
+  // Groups, Roles, Join Requests & Multi-Agent Discussions
   // -------------------------------------------------------------------------
 
   private groupErr(status: number, code: string, message: string): Error {

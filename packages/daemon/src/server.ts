@@ -75,7 +75,13 @@ import {
 import { AccountConflictError, DaemonStore } from './db.js';
 import { DkgBridge } from './dkg/client.js';
 import { DkgNodeSupervisor } from './dkg/node-supervisor.js';
+import {
+  CloudflareRelayTransportAdapter,
+  DEFAULT_OPENDKG_RELAY_URL,
+  HybridDkgTransportAdapter,
+} from './dkg/relay-transport-adapter.js';
 import { HttpDkgTransportAdapter, type IDkgTransportAdapter } from './dkg/transport-adapter.js';
+import { RelayRulesetSync } from './security/relay-ruleset.js';
 import { SessionHandoffEngine } from './messaging/session-handoff-engine.js';
 import { V10MessagingService } from './messaging/v10-messaging-service.js';
 import {
@@ -190,6 +196,8 @@ const UpdateSettingsSchema = z.object({
       if (problem) ctx.addIssue({ code: 'custom', message: problem });
     })
     .optional(),
+  dkgTransportMode: z.enum(['cloud-relay', 'byo-remote', 'local-node']).optional(),
+  dkgRelayUrl: serviceUrl('dkgRelayUrl').optional(),
   dkgApiUrl: serviceUrl('dkgApiUrl').optional(),
   dkgContextGraphId: z.string().min(1).optional(),
   autoSyncDkg: z.boolean().optional(),
@@ -812,7 +820,36 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
   });
   const groupFloodLimiter = new GroupFloodLimiter();
 
-  const transportAdapter = options.transportAdapter ?? new HttpDkgTransportAdapter(dkg);
+  const resolveDkgTransportMode = (): 'cloud-relay' | 'byo-remote' | 'local-node' => {
+    const saved = store.getSetting('dkgTransportMode')?.trim();
+    if (saved === 'cloud-relay' || saved === 'byo-remote' || saved === 'local-node') {
+      return saved;
+    }
+    return config.dkgTransportMode;
+  };
+  const resolveDkgRelayUrl = (): string =>
+    (store.getSetting('dkgRelayUrl')?.trim() || config.dkgRelayUrl || DEFAULT_OPENDKG_RELAY_URL).replace(
+      /\/+$/,
+      '',
+    );
+
+  const relayAdapter = new CloudflareRelayTransportAdapter({
+    relayUrl: resolveDkgRelayUrl(),
+    getLocalActorId: () => {
+      const self = store.getSelfIdentity();
+      return self.dkgPeerId?.trim() || self.actorId;
+    },
+    fetchFn: options.fetchFn,
+  });
+  const relayRulesetSync = new RelayRulesetSync({
+    dataDir,
+    relayUrl: resolveDkgRelayUrl(),
+    fetchFn: options.fetchFn,
+  });
+  const nodeAdapter = new HttpDkgTransportAdapter(dkg);
+  const transportAdapter =
+    options.transportAdapter ??
+    new HybridDkgTransportAdapter(resolveDkgTransportMode, relayAdapter, nodeAdapter);
   const v10Messaging = new V10MessagingService({
     store,
     adapter: transportAdapter,
@@ -849,6 +886,9 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
     const storedEncryptedKey = store.getSetting('aiProviderApiKeyEnc');
     return {
       ...base,
+      dkgTransportMode: resolveDkgTransportMode(),
+      dkgRelayUrl: resolveDkgRelayUrl(),
+      blackboxLocalPython: config.blackboxLocalPython,
       hasAiApiKey: Boolean(storedEncryptedKey || config.aiProviderApiKey),
       hasCustomSwmPassphrase: Boolean(store.getSetting('teamSwmPassphraseEnc')),
     };
@@ -1953,7 +1993,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       }
 
       // -----------------------------------------------------------------------
-      // Telegram-style Groups, Roles, Join Requests & Multi-Agent Discussions
+      // Groups, Roles, Join Requests & Multi-Agent Discussions
       // -----------------------------------------------------------------------
       if (method === 'GET' && pathname === '/api/groups') {
         sendJson(res, 200, { groups: store.listGroups() });
@@ -2908,6 +2948,29 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       // DKG V10 Bridge & Settings
       // -----------------------------------------------------------------------
       if (method === 'GET' && pathname === '/api/dkg/status') {
+        const mode = resolveDkgTransportMode();
+        if (mode === 'cloud-relay') {
+          const last = relayAdapter.getLastHealth();
+          const stale = !last || Date.now() - Date.parse(last.checkedAt) > 30_000;
+          const live = stale ? await relayAdapter.checkHealth() : last;
+          const cached = dkg.getCachedStatus();
+          sendJson(res, 200, {
+            ...cached,
+            connected: live.ok,
+            url: live.relayUrl,
+            apiUrl: live.relayUrl,
+            healthState: live.ok ? 'running' : 'offline',
+            summary: live.ok
+              ? `OpenDKG Relay connected · ${(live.graphAssets ?? 0).toLocaleString('en-US')} assets`
+              : `OpenDKG Relay unreachable (${live.error ?? 'offline'})`,
+            contextGraphReady: live.ok,
+            nodeVersion: live.ok ? `OpenDKG Relay v${live.version ?? '1.1'}` : undefined,
+            peerId: store.getSelfIdentity().dkgPeerId || store.getSelfIdentity().actorId,
+            lastError: live.ok ? undefined : live.error,
+            checkedAt: live.checkedAt,
+          });
+          return;
+        }
         // Never waits on the node (#92): answer from cache and refresh in the background.
         const cached = dkg.getCachedStatus();
         if (Date.now() - Date.parse(cached.checkedAt) > 5_000) void dkg.checkStatus().catch(() => {});
@@ -2916,6 +2979,28 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       }
 
       if (method === 'POST' && pathname === '/api/dkg/sync') {
+        if (resolveDkgTransportMode() === 'cloud-relay') {
+          const [live, rules] = await Promise.all([
+            relayAdapter.checkHealth(),
+            relayRulesetSync.syncNow(),
+          ]);
+          const cached = dkg.getCachedStatus();
+          sendJson(res, 200, {
+            synced: 0,
+            failed: 0,
+            rulesSynced: rules.rulesCount,
+            status: {
+              ...cached,
+              connected: live.ok,
+              apiUrl: live.relayUrl,
+              nodeVersion: live.ok ? `OpenDKG Relay v${live.version ?? '1.1'}` : undefined,
+              peerId: store.getSelfIdentity().dkgPeerId || store.getSelfIdentity().actorId,
+              lastError: live.ok ? undefined : live.error,
+              checkedAt: live.checkedAt,
+            },
+          });
+          return;
+        }
         const summary = await dkg.syncNow();
         sendJson(res, 200, summary);
         return;
@@ -3090,8 +3175,94 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         return;
       }
 
+      if (method === 'GET' && pathname === '/api/relay/health') {
+        const mode = resolveDkgTransportMode();
+        const relayHealth =
+          mode === 'cloud-relay'
+            ? await relayAdapter.checkHealth()
+            : {
+                ok: false,
+                relayUrl: resolveDkgRelayUrl(),
+                checkedAt: new Date().toISOString(),
+                error: `Transport mode is ${mode}`,
+              };
+        const ruleset = relayRulesetSync.getSnapshot();
+        sendJson(res, 200, {
+          ok: true,
+          transportMode: mode,
+          relay: relayHealth,
+          blackboxRuleset: ruleset
+            ? {
+                version: ruleset.version,
+                verifiedRulesCount: ruleset.verifiedRulesCount,
+                updatedAt: ruleset.updatedAt,
+                fetchedAt: ruleset.fetchedAt,
+                source: ruleset.source,
+              }
+            : null,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/relay/sync-ruleset') {
+        const result = await relayRulesetSync.syncNow();
+        sendJson(res, 200, {
+          ...result,
+          snapshot: relayRulesetSync.getSnapshot(),
+        });
+        return;
+      }
+
       if (method === 'GET' && pathname === '/api/services/health') {
-        sendJson(res, 200, { ok: true, health: healthSupervisor.getSnapshot() });
+        const baseHealth = healthSupervisor.getSnapshot();
+        if (resolveDkgTransportMode() === 'cloud-relay') {
+          const last = relayAdapter.getLastHealth();
+          const stale = !last || Date.now() - Date.parse(last.checkedAt) > 30_000;
+          const live = stale ? await relayAdapter.checkHealth() : last;
+          if (!relayRulesetSync.getSnapshot() && live.ok) {
+            void relayRulesetSync.syncNow().catch(() => {});
+          }
+          const ruleset = relayRulesetSync.getSnapshot();
+          const rulesCount = ruleset?.verifiedRulesCount ?? live.verifiedRules ?? 0;
+          const triples = ruleset?.downloadedTriples ?? live.downloadedTriples ?? 0;
+          const assets = ruleset?.graphAssets ?? live.graphAssets ?? 0;
+          const fmt = (n: number) => n.toLocaleString('en-US');
+          sendJson(res, 200, {
+            ok: true,
+            health: {
+              ...baseHealth,
+              overall: live.ok ? 'running' : 'degraded',
+              updatedAt: live.checkedAt,
+              dkg: {
+                ...baseHealth.dkg,
+                state: live.ok ? 'running' : 'degraded',
+                summary: live.ok
+                  ? `OpenDKG Relay connected · ${fmt(assets)} assets · ${fmt(triples)} triples`
+                  : `OpenDKG Relay unreachable (${live.error ?? 'offline'})`,
+                detail: live.relayUrl,
+                repairAttempts: 0,
+                lastRepairResult: undefined,
+                nextRetryAt: undefined,
+                lastCheckedAt: live.checkedAt,
+              },
+              blackbox: {
+                ...baseHealth.blackbox,
+                state: 'running',
+                summary:
+                  rulesCount > 0
+                    ? `Safety Shield active · ${fmt(rulesCount)} verified rules (OpenDKG Relay)`
+                    : 'Safety Shield active · local fast-path + OpenDKG Relay',
+                detail: live.relayUrl,
+                repairAttempts: 0,
+                lastRepairResult: undefined,
+                nextRetryAt: undefined,
+                lastCheckedAt: live.checkedAt,
+              },
+            },
+          });
+          return;
+        }
+        sendJson(res, 200, { ok: true, health: baseHealth });
         return;
       }
 
@@ -3115,7 +3286,19 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
 
       if (method === 'PUT' && pathname === '/api/settings') {
         const rawBody = await readJsonBody(req, SMALL_JSON_BODY_BYTES);
-        const { aiProviderApiKey, teamSwmPassphrase, ...patch } = UpdateSettingsSchema.parse(rawBody);
+        const {
+          aiProviderApiKey,
+          teamSwmPassphrase,
+          dkgTransportMode,
+          dkgRelayUrl,
+          ...patch
+        } = UpdateSettingsSchema.parse(rawBody);
+        if (dkgTransportMode !== undefined) {
+          store.setSetting('dkgTransportMode', dkgTransportMode);
+        }
+        if (dkgRelayUrl !== undefined) {
+          store.setSetting('dkgRelayUrl', dkgRelayUrl.replace(/\/+$/, ''));
+        }
         if (aiProviderApiKey !== undefined) {
           const trimmed = aiProviderApiKey.trim();
           if (trimmed.length > 0) {
@@ -3282,10 +3465,36 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       if (method === 'GET' && pathname === '/api/security/status') {
         const settings = store.getRuntimeSettings(config);
         const mode = settings.guardMode;
+        const stats = store.getSecurityEventStats();
+        if (resolveDkgTransportMode() === 'cloud-relay') {
+          let ruleset = relayRulesetSync.getSnapshot();
+          if (!ruleset) {
+            await relayRulesetSync.syncNow().catch(() => {});
+            ruleset = relayRulesetSync.getSnapshot();
+          }
+          const baseSnap = guard.getStatusSnapshot({ mode, stats });
+          const rulesCount = ruleset?.verifiedRulesCount ?? 0;
+          const triples = ruleset?.downloadedTriples ?? 0;
+          const fmt = (n: number) => n.toLocaleString('en-US');
+          sendJson(res, 200, {
+            ...baseSnap,
+            activeEngine: rulesCount > 0 ? 'umanitek_blackbox' : baseSnap.activeEngine,
+            umanitekCliAvailable: rulesCount > 0 ? true : baseSnap.umanitekCliAvailable,
+            umanitekRuntimeInstalled: rulesCount > 0 ? true : baseSnap.umanitekRuntimeInstalled,
+            umanitekRuntimeReady: rulesCount > 0 ? true : baseSnap.umanitekRuntimeReady,
+            umanitekInstallState: rulesCount > 0 ? 'ready' : baseSnap.umanitekInstallState,
+            umanitekVersion: ruleset ? `${ruleset.version} (OpenDKG Relay)` : baseSnap.umanitekVersion,
+            healthState: 'running',
+            healthSummary:
+              rulesCount > 0
+                ? `Safety Shield active · ${fmt(rulesCount)} verified rules (${fmt(triples)} DKG triples)`
+                : 'Safety Shield active (local fast-path)',
+          });
+          return;
+        }
         // Probe the live Umanitek runtime so the initial status reflects the installed
         // version, ruleset and health instead of a stale cached snapshot.
         await guard.checkHealthAsync(mode);
-        const stats = store.getSecurityEventStats();
         sendJson(
           res,
           200,
