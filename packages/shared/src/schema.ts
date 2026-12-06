@@ -150,6 +150,7 @@ export type IconShape = z.infer<typeof IconShapeSchema>;
 
 export const WINDOW_DISPLAY_MODES = [
   'expanded',
+  'sidebar',
   'pill',
   'micro',
   'hidden',

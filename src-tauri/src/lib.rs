@@ -210,13 +210,14 @@ fn normalize_dock_side(side: &str) -> Result<String, String> {
 fn normalize_window_mode(mode: &str) -> Result<String, String> {
     match mode.trim().to_ascii_lowercase().as_str() {
         "expanded" => Ok("expanded".to_string()),
+        "sidebar" => Ok("sidebar".to_string()),
         "pill" => Ok("pill".to_string()),
         "micro" => Ok("micro".to_string()),
         "hidden" => Ok("hidden".to_string()),
         "capture_overlay" => Ok("capture_overlay".to_string()),
         "capture_picker" => Ok("capture_picker".to_string()),
         other => Err(format!(
-            "Invalid window_mode '{other}': expected 'expanded', 'pill', 'micro', 'hidden', 'capture_overlay', or 'capture_picker'"
+            "Invalid window_mode '{other}': expected 'expanded', 'sidebar', 'pill', 'micro', 'hidden', 'capture_overlay', or 'capture_picker'"
         )),
     }
 }
@@ -238,6 +239,7 @@ fn should_apply_initial_window_placement(window_visible: bool, current_mode: &st
 fn mode_logical_size(mode: &str, pill_size: (f64, f64)) -> (f64, f64) {
     match mode {
         "expanded" => (EXPANDED_WIDTH, EXPANDED_HEIGHT),
+        "sidebar" => (540.0, 960.0),
         "capture_picker" => (860.0, 640.0),
         "micro" => (MICRO_WIDTH, MICRO_HEIGHT),
         _ => pill_size,
@@ -446,6 +448,19 @@ fn apply_window_geometry(
             let max_h = ((wa.size.height as f64 / scale) * 0.90).floor().max(520.0);
             target_w = target_w.min(max_w);
             target_h = target_h.min(max_h);
+        }
+    } else if mode == "sidebar" {
+        let ui_scale = state
+            .and_then(|s| s.ui_scale.lock().ok().map(|g| *g))
+            .unwrap_or(DEFAULT_UI_SCALE)
+            .clamp(0.9, 1.35);
+        target_w = (540.0 * ui_scale).round();
+        if let Some(monitor) = target_monitor.as_ref() {
+            let scale = monitor.scale_factor().max(0.5);
+            let wa = monitor.work_area();
+            let max_w = ((wa.size.width as f64 / scale) * 0.45).floor().max(460.0);
+            target_w = target_w.min(max_w);
+            target_h = ((wa.size.height as f64 / scale) - 16.0).floor().max(560.0);
         }
     }
 

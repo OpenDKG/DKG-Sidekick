@@ -153,7 +153,7 @@ fn read_back(
 
 /// Physical target size for `mode`, or `None` for modes with no fixed size to wait for.
 fn target_size(window: &WebviewWindow, mode: &str, pill_size: (f64, f64)) -> Option<(u32, u32)> {
-    if matches!(mode, "hidden" | "capture_overlay" | "capture_picker") {
+    if matches!(mode, "hidden" | "sidebar" | "capture_overlay" | "capture_picker") {
         return None;
     }
     let (w, h) = crate::mode_logical_size(mode, pill_size);

@@ -101,7 +101,7 @@ export const MODE_THEMES: Record<WorkspaceMode, ModeThemeToken> = {
     secondaryHex: '#14b8a6',
     glowRgba: 'rgba(45, 212, 191, 0.30)',
     softTintRgba: 'rgba(20, 184, 166, 0.14)',
-    description: 'Telegram-style human + AI agent groups, join requests & handoffs',
+    description: 'Human + AI agent groups, join requests & handoffs',
   },
   handoff: {
     mode: 'handoff',
