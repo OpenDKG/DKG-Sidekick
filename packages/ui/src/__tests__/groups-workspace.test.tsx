@@ -763,4 +763,75 @@ describe('ModeBar placement & GroupWorkspace interactions', () => {
     expect(reactSpy).toHaveBeenCalledWith('grp_1', 'gmsg_img', '👍');
     expect(view!.container.textContent).toContain('2');
   });
+
+  it('groups inactive messages into 10-minute session cards with up to 10 topic tags', async () => {
+    const clusteredMsgs: GroupMessage[] = [
+      {
+        ...sampleMessages[0]!,
+        id: 'gmsg_s1_a',
+        body: 'Discussing #relay latency and dark obsidian glass themes for sidebar',
+        createdAt: '2026-12-06T18:00:00.000Z',
+      },
+      {
+        ...sampleMessages[0]!,
+        id: 'gmsg_s1_b',
+        body: 'Also check #wiki export, reactions, thumbnails, avatars, shortcuts, installers, compression, lighting, contrast, typography',
+        createdAt: '2026-12-06T18:04:00.000Z',
+      },
+      {
+        ...sampleMessages[0]!,
+        id: 'gmsg_s2_a',
+        body: 'Fresh message 20 minutes later in the active session',
+        createdAt: '2026-12-06T18:25:00.000Z',
+      },
+    ];
+    vi.spyOn(daemonApi, 'getGroup').mockResolvedValue({
+      group: sampleGroup,
+      messages: clusteredMsgs,
+      joinRequests: [],
+      discussionRunning: false,
+    });
+
+    await act(async () => {
+      view = render(
+        <GroupWorkspace
+          groups={[sampleGroup]}
+          selfIdentity={self}
+          contacts={[bobContact, agentBot]}
+          localAgents={[agentBot]}
+          runs={[]}
+          discussionByGroup={{}}
+          onGroupsChanged={() => {}}
+        />,
+      );
+    });
+
+    // Older 10-min session is collapsed by default with quick-glance tags (<= 10)
+    const olderToggle = view!.container.querySelector<HTMLButtonElement>(
+      '[data-testid="chat-session-toggle-session_gmsg_s1_a"]',
+    );
+    expect(olderToggle).toBeTruthy();
+    expect(olderToggle!.getAttribute('aria-expanded')).toBe('false');
+    expect(olderToggle!.textContent).toContain('2 msgs');
+    expect(olderToggle!.textContent).toContain('#relay');
+    expect(olderToggle!.textContent).toContain('#wiki');
+    const tagCount = (olderToggle!.textContent?.match(/#[a-z0-9_-]+/g) ?? []).length;
+    expect(tagCount).toBeGreaterThan(0);
+    expect(tagCount).toBeLessThanOrEqual(10);
+
+    // Latest active session is open by default
+    expect(view!.container.textContent).toContain('Fresh message 20 minutes later');
+    expect(
+      view!.container.querySelector('[data-testid="group-msg-tab-gmsg_s1_a"]'),
+    ).toBeNull();
+
+    // Clicking the older session card expands its messages
+    await act(async () => {
+      olderToggle!.click();
+    });
+    expect(olderToggle!.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      view!.container.querySelector('[data-testid="group-msg-tab-gmsg_s1_a"]'),
+    ).toBeTruthy();
+  });
 });

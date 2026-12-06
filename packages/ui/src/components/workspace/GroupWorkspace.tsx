@@ -60,6 +60,7 @@ import type {
   UiCustomization,
 } from '@dkg-mini/shared';
 import { daemonApi } from '../../lib/api';
+import { groupMessagesIntoSessions, type ChatSessionCluster } from '../../lib/chatSessions';
 import { useResolvedModeTheme } from '../../lib/customizationContext';
 import { writeTauriClipboardText } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
@@ -425,6 +426,8 @@ export function GroupWorkspace({
     }
   }, [isCompactMode]);
   const [expandedMsgIds, setExpandedMsgIds] = useState<Record<string, boolean>>({});
+  const [expandedSessionIds, setExpandedSessionIds] = useState<Record<string, boolean>>({});
+  const sessionClustersRef = useRef<ChatSessionCluster[]>([]);
   const [fullBodyIds, setFullBodyIds] = useState<Record<string, boolean>>({});
   const [msgSearch, setMsgSearch] = useState('');
   const [msgFilter, setMsgFilter] = useState<MessageFilter>('all');
@@ -456,11 +459,19 @@ export function GroupWorkspace({
   );
 
   const jumpToMessage = useCallback((messageId: string) => {
-    setExpandedMsgIds((prev) => ({ ...prev, [messageId]: true }));
-    const el = msgRefs.current[messageId];
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const ownerCluster = sessionClustersRef.current.find((c) =>
+      c.messages.some((m) => m.id === messageId),
+    );
+    if (ownerCluster) {
+      setExpandedSessionIds((prev) => ({ ...prev, [ownerCluster.id]: true }));
     }
+    setExpandedMsgIds((prev) => ({ ...prev, [messageId]: true }));
+    window.requestAnimationFrame(() => {
+      const el = msgRefs.current[messageId];
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
     setHighlightedMsgId(messageId);
     setTimeout(() => {
       setHighlightedMsgId((prev) => (prev === messageId ? null : prev));
@@ -748,6 +759,13 @@ export function GroupWorkspace({
     () => visibleMessages.filter((m) => m.kind !== 'system').map((m) => m.id),
     [visibleMessages],
   );
+  const sessionClusters = useMemo(
+    () => groupMessagesIntoSessions(visibleMessages),
+    [visibleMessages],
+  );
+  sessionClustersRef.current = sessionClusters;
+  const forceExpandSessions =
+    Boolean(msgSearch.trim()) || msgFilter !== 'all' || Boolean(threadRootId);
   const allVisibleExpanded =
     visibleNonSystemIds.length > 0 && visibleNonSystemIds.every((id) => Boolean(expandedMsgIds[id]));
 
@@ -1695,10 +1713,14 @@ export function GroupWorkspace({
                     onClick={() => {
                       if (allVisibleExpanded) {
                         setExpandedMsgIds({});
+                        setExpandedSessionIds({});
                       } else {
                         const next: Record<string, boolean> = {};
                         for (const id of visibleNonSystemIds) next[id] = true;
                         setExpandedMsgIds(next);
+                        const nextSessions: Record<string, boolean> = {};
+                        for (const c of sessionClusters) nextSessions[c.id] = true;
+                        setExpandedSessionIds(nextSessions);
                       }
                     }}
                     className="shrink-0 cursor-pointer rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[10px] font-semibold text-slate-200 hover:bg-white/[0.1] disabled:opacity-40"
@@ -1794,7 +1816,91 @@ export function GroupWorkspace({
                       : 'No messages match the current filter.'}
                   </p>
                 ) : (
-                  visibleMessages.map((msg) => {
+                  sessionClusters.map((cluster) => {
+                    const sessionOpen =
+                      forceExpandSessions ||
+                      expandedSessionIds[cluster.id] === true ||
+                      (cluster.isLatest && expandedSessionIds[cluster.id] !== false);
+                    const startTime = formatTimeShort(cluster.startIso);
+                    const endTime = formatTimeShort(cluster.endIso);
+                    const timeRange =
+                      startTime && endTime && startTime !== endTime
+                        ? `${startTime} – ${endTime}`
+                        : startTime || endTime;
+                    const showSessionChrome = sessionClusters.length > 1 || !sessionOpen;
+
+                    return (
+                      <div
+                        key={cluster.id}
+                        data-testid={`chat-session-${cluster.id}`}
+                        className={cn(
+                          showSessionChrome
+                            ? 'rounded-2xl border border-white/[0.08] bg-white/[0.02] p-1.5 space-y-1.5'
+                            : 'space-y-1.5',
+                        )}
+                      >
+                        {showSessionChrome && (
+                          <button
+                            type="button"
+                            data-testid={`chat-session-toggle-${cluster.id}`}
+                            aria-expanded={sessionOpen}
+                            onClick={() =>
+                              setExpandedSessionIds((prev) => ({
+                                ...prev,
+                                [cluster.id]: !sessionOpen,
+                              }))
+                            }
+                            className="flex w-full cursor-pointer flex-col gap-1.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.05]"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  className={cn(
+                                    'h-1.5 w-1.5 shrink-0 rounded-full',
+                                    cluster.isLatest ? 'bg-emerald-400' : 'bg-slate-400/60',
+                                  )}
+                                />
+                                <span className="font-mono-axiom text-[10px] font-semibold text-[var(--text-primary)]">
+                                  {timeRange || 'Session'}
+                                </span>
+                                <span className="rounded-md bg-white/[0.08] px-1.5 py-0.2 text-[9px] font-semibold text-[var(--text-secondary)]">
+                                  {cluster.messages.length}{' '}
+                                  {cluster.messages.length === 1 ? 'msg' : 'msgs'}
+                                </span>
+                                {cluster.hasAgent && (
+                                  <span className="inline-flex items-center gap-0.5 rounded-md bg-white/[0.07] px-1 py-0.2 text-[8.5px] font-semibold text-[var(--text-secondary)]">
+                                    <Bot size={8} /> AI
+                                  </span>
+                                )}
+                                {cluster.hasImage && (
+                                  <span className="inline-flex items-center gap-0.5 rounded-md bg-white/[0.07] px-1 py-0.2 text-[8.5px] font-semibold text-[var(--text-secondary)]">
+                                    <ImageIcon size={8} />
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1 text-[9.5px] text-[var(--text-muted)]">
+                                <span>{sessionOpen ? 'Collapse' : 'Open'}</span>
+                                {sessionOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                              </div>
+                            </div>
+
+                            {cluster.tags.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {cluster.tags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="rounded-full border border-white/[0.09] bg-white/[0.045] px-1.5 py-0.2 text-[9.5px] font-medium text-[var(--text-secondary)]"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </button>
+                        )}
+
+                        {sessionOpen &&
+                          cluster.messages.map((msg) => {
                     const senderMember = activeGroup.members.find(
                       (m) => m.actorId === msg.senderActorId,
                     );
@@ -2283,6 +2389,9 @@ export function GroupWorkspace({
                             </div>
                           )}
                         </div>
+                      </div>
+                    );
+                  })}
                       </div>
                     );
                   })
