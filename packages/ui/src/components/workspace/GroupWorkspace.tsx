@@ -286,6 +286,35 @@ export function GroupWorkspace({
   // Composer + handoff drawer + compact tab/scaling controls
   const [chatText, setChatText] = useState('');
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
+  const messageInputRef = useRef<HTMLInputElement | null>(null);
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null);
+  const stickToBottomRef = useRef(true);
+  const lastScrolledGroupIdRef = useRef<string | null>(null);
+  const lastSeenMessageIdRef = useRef<string | null>(null);
+  const [showJumpLatest, setShowJumpLatest] = useState(false);
+
+  const scrollMessagesToBottom = useCallback((smooth = false) => {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = true;
+    setShowJumpLatest(false);
+    if (smooth && typeof el.scrollTo === 'function') {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!replyTo) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = messageInputRef.current;
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      el.focus();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [replyTo]);
   const [sendingMsg, setSendingMsg] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handoffTargetId, setHandoffTargetId] = useState('');
@@ -575,6 +604,43 @@ export function GroupWorkspace({
     });
   }, [messages, msgSearch, msgFilter, threadRootId, threadRootByMsgId, selfIdentity.handle, activeGroup?.pinnedMessageId]);
 
+  const activeGroupKey = activeGroup?.id ?? null;
+  const newestVisibleMsg = visibleMessages[visibleMessages.length - 1];
+  const newestVisibleMsgId = newestVisibleMsg?.id ?? null;
+  const newestVisibleSenderId = newestVisibleMsg?.senderActorId ?? null;
+
+  useEffect(() => {
+    if (subView !== 'chat' || !activeGroupKey) return;
+    const switchedGroup = lastScrolledGroupIdRef.current !== activeGroupKey;
+    const hasNewMessage = newestVisibleMsgId !== null && newestVisibleMsgId !== lastSeenMessageIdRef.current;
+
+    if (switchedGroup && visibleMessages.length > 0) {
+      lastScrolledGroupIdRef.current = activeGroupKey;
+      lastSeenMessageIdRef.current = newestVisibleMsgId;
+      const raf = window.requestAnimationFrame(() => scrollMessagesToBottom(false));
+      return () => window.cancelAnimationFrame(raf);
+    }
+
+    if (hasNewMessage) {
+      lastSeenMessageIdRef.current = newestVisibleMsgId;
+      const sentByMe = newestVisibleSenderId === selfIdentity.actorId;
+      if (stickToBottomRef.current || sentByMe) {
+        const raf = window.requestAnimationFrame(() => scrollMessagesToBottom(true));
+        return () => window.cancelAnimationFrame(raf);
+      }
+      setShowJumpLatest(true);
+    }
+    return undefined;
+  }, [
+    subView,
+    activeGroupKey,
+    visibleMessages.length,
+    newestVisibleMsgId,
+    newestVisibleSenderId,
+    selfIdentity.actorId,
+    scrollMessagesToBottom,
+  ]);
+
   const visibleNonSystemIds = useMemo(
     () => visibleMessages.filter((m) => m.kind !== 'system').map((m) => m.id),
     [visibleMessages],
@@ -726,6 +792,7 @@ export function GroupWorkspace({
       });
       setChatText('');
       setReplyTo(null);
+      stickToBottomRef.current = true;
       setMessages((prev) =>
         prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message],
       );
@@ -1287,7 +1354,16 @@ export function GroupWorkspace({
                 )}
               </div>
 
+              <div className="relative">
               <div
+                ref={messagesScrollRef}
+                onScroll={() => {
+                  const el = messagesScrollRef.current;
+                  if (!el) return;
+                  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 110;
+                  stickToBottomRef.current = nearBottom;
+                  setShowJumpLatest(!nearBottom && visibleMessages.length > 0);
+                }}
                 className={cn(
                   'cozy-scroll select-text cursor-text space-y-1.5 overflow-y-auto rounded-xl border border-white/[0.06] bg-[var(--surface-input)] p-2.5',
                   focusReading ? 'min-h-[420px] max-h-[72vh]' : 'min-h-[340px] max-h-[56vh]',
@@ -1690,6 +1766,21 @@ export function GroupWorkspace({
                   })
                 )}
               </div>
+              {showJumpLatest && (
+                <button
+                  type="button"
+                  onClick={() => scrollMessagesToBottom(true)}
+                  className="btn-2030-glass absolute right-3 bottom-2.5 z-10 inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-lg"
+                  style={{
+                    color: theme.accentHex,
+                    borderColor: `${theme.accentHex}66`,
+                    background: 'var(--surface-popover)',
+                  }}
+                >
+                  <span>↓ Latest</span>
+                </button>
+              )}
+              </div>
 
               {discussionState?.running && (
                 <div className="flex items-center justify-between rounded-xl border border-teal-400/35 bg-teal-500/10 px-2.5 py-1.5 text-[11px] text-teal-200">
@@ -1814,6 +1905,7 @@ export function GroupWorkspace({
               {/* Message input row */}
               <div className="flex items-center gap-1.5">
                 <input
+                  ref={messageInputRef}
                   type="text"
                   disabled={Boolean(myMember?.muted)}
                   value={chatText}
