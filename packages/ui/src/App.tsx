@@ -466,10 +466,34 @@ export function App() {
     lastY: 0,
   });
 
+  const [preferredExpandedMode, setPreferredExpandedMode] = useState<'expanded' | 'sidebar'>(() => {
+    try {
+      return localStorage.getItem('dkg-sidekick-preferred-expanded-mode') === 'sidebar'
+        ? 'sidebar'
+        : 'expanded';
+    } catch {
+      return 'expanded';
+    }
+  });
+  const preferredExpandedModeRef = useRef<'expanded' | 'sidebar'>(preferredExpandedMode);
+  useEffect(() => {
+    preferredExpandedModeRef.current = preferredExpandedMode;
+    try {
+      localStorage.setItem('dkg-sidekick-preferred-expanded-mode', preferredExpandedMode);
+    } catch {
+      // ignore
+    }
+  }, [preferredExpandedMode]);
+
   const isFullHeightSidebar = windowMode === 'sidebar';
   const expanded = windowMode === 'expanded' || windowMode === 'sidebar';
   const handleToggleSidebarHeight = useCallback(() => {
-    setWindowMode((cur) => (cur === 'sidebar' ? 'expanded' : 'sidebar'));
+    setWindowMode((cur) => {
+      const next: 'expanded' | 'sidebar' = cur === 'sidebar' ? 'expanded' : 'sidebar';
+      preferredExpandedModeRef.current = next;
+      setPreferredExpandedMode(next);
+      return next;
+    });
   }, []);
 
   // Nothing animates and no view clock ticks while the page or the app window is hidden.
@@ -601,7 +625,7 @@ export function App() {
         setActiveMode('reminder');
         expandedViaHoverRef.current = false;
         pointerEnteredPanelRef.current = false;
-        setWindowMode('expanded');
+        setWindowMode(preferredExpandedModeRef.current);
       }
       void notifyUser(`⏰ Reminder: ${item.title}`, detail);
 
@@ -866,7 +890,7 @@ export function App() {
         e.preventDefault();
         expandedViaHoverRef.current = false;
         pointerEnteredPanelRef.current = false;
-        setWindowMode('expanded');
+        setWindowMode(preferredExpandedModeRef.current);
         setPaletteOpen((p) => !p);
       } else if (e.key === 'Escape') {
         setPaletteOpen(false);
@@ -1579,7 +1603,7 @@ export function App() {
       clearLeaveCollapseTimer();
       expandedViaHoverRef.current = Boolean(viaHover);
       pointerEnteredPanelRef.current = Boolean(viaHover);
-      setWindowMode('expanded');
+      setWindowMode(preferredExpandedModeRef.current);
       playChimeIfAllowed(playOpenChime);
       if (!viaHover) focusComposerSoon();
     },
@@ -1877,7 +1901,7 @@ export function App() {
         flashMood('happy', 1500);
         playChimeIfAllowed(playSuccessChime);
       } catch (err) {
-        setWindowMode('expanded');
+        setWindowMode(preferredExpandedModeRef.current);
         showBanner(formatCaptureError(err, 'Area capture failed'), 'warning');
       }
     },
@@ -3200,7 +3224,7 @@ export function App() {
               pointerEnteredPanelRef.current = false;
               setActiveMode(n.mode);
               if (n.itemId) setFocusedItemId(n.itemId);
-              setWindowMode('expanded');
+              setWindowMode(preferredExpandedModeRef.current);
               setPeekToasts((prev) => prev.filter((p) => p.id !== n.id));
             }}
             onDismiss={(id) => setPeekToasts((prev) => prev.filter((p) => p.id !== id))}
@@ -3405,7 +3429,7 @@ export function App() {
                   blackboxHealthState={servicesHealth?.blackbox.state}
                   dkgHealthState={servicesHealth?.dkg.state}
                   wikiStatus={wikiStatus}
-                  appVersion="1.3.0"
+                  appVersion="1.3.1"
                   hasUpdateAvailable={Boolean(
                     updateStatus?.updateAvailable && !updateStatus?.isDismissed,
                   )}
@@ -4131,6 +4155,7 @@ export function App() {
                           wsEventTick={groupWsTick}
                           daemonOnline={daemonOnline}
                           customization={customization}
+                          isCompactMode={!isFullHeightSidebar && !isFullScreenMobile}
                           onGroupsChanged={refreshAll}
                           onFocusHandoff={(itemId) => {
                             setFocusedItemId(itemId);
