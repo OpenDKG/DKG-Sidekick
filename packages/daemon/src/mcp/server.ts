@@ -27,7 +27,7 @@ import type { DkgWikiBridge } from '../wiki.js';
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'] as const;
 const SERVER_NAME = 'dkg-mini-mcp';
-const SERVER_VERSION = '1.3.0';
+const SERVER_VERSION = '1.3.1';
 
 export interface McpToolDefinition {
   name: string;
@@ -245,6 +245,46 @@ const TOOL_DEFINITIONS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'dkg_list_groups',
+    description: 'List encrypted human + AI group chats available in DKG Sidekick.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'dkg_post_group_message',
+    description:
+      'Post a message into a DKG Sidekick group chat on behalf of the owner or a registered AI agent (checked by Blackbox guardrails).',
+    inputSchema: {
+      type: 'object',
+      required: ['groupId', 'body'],
+      properties: {
+        groupId: { type: 'string', minLength: 1 },
+        body: { type: 'string', minLength: 1 },
+        senderHandle: { type: 'string' },
+        replyToMessageId: { type: 'string' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'dkg_promote_to_wiki',
+    description:
+      'Save/promote a note, insight, or group message into DKG-Wiki (checked by Blackbox guardrails).',
+    inputSchema: {
+      type: 'object',
+      required: ['title', 'body'],
+      properties: {
+        title: { type: 'string', minLength: 1 },
+        body: { type: 'string', minLength: 1 },
+        mode: { type: 'string', enum: ['note', 'plan', 'group', 'message'] },
+      },
       additionalProperties: false,
     },
   },
@@ -553,6 +593,12 @@ export class DkgMiniMcpServer {
         return this.handleCreateNoteOrPlan(args);
       case 'dkg_get_status':
         return toolOk(this.buildStatusSummary());
+      case 'dkg_list_groups':
+        return this.handleListGroups();
+      case 'dkg_post_group_message':
+        return this.handlePostGroupMessage(args);
+      case 'dkg_promote_to_wiki':
+        return this.handlePromoteToWiki(args);
       default:
         return toolError(`Unsupported tool: ${name}`);
     }
@@ -1197,6 +1243,127 @@ export class DkgMiniMcpServer {
       totalAgents: localAgents.length + contactAgents.length,
       activeItems,
     };
+  }
+
+  private handleListGroups(): McpToolCallResult {
+    const groups = this.store.listGroups().map((g) => ({
+      id: g.id,
+      name: g.name,
+      description: g.description,
+      topic: g.topic,
+      avatarUrl: g.avatarUrl,
+      memberCount: g.members.length,
+      messageCount: g.messageCount,
+      lastMessageAt: g.lastMessageAt,
+    }));
+    return toolOk({ count: groups.length, groups });
+  }
+
+  private async handlePostGroupMessage(
+    args: Record<string, unknown>,
+  ): Promise<McpToolCallResult> {
+    const groupId = toNonEmptyString(args.groupId);
+    const body = toNonEmptyString(args.body);
+    if (!groupId || !body) {
+      return toolError('dkg_post_group_message requires groupId and body');
+    }
+    const group = this.store.getGroupById(groupId);
+    if (!group) {
+      return toolError(`Group not found: ${groupId}`);
+    }
+
+    const requestedHandle = toNonEmptyString(args.senderHandle);
+    const self = this.store.getSelfIdentity();
+    let sender = self;
+    if (requestedHandle) {
+      const found = [
+        self,
+        ...this.store.listLocalAgents(),
+        ...this.store.listContacts(),
+      ].find((a) => a.handle.toLowerCase() === requestedHandle.toLowerCase());
+      if (found) sender = found;
+    }
+
+    const guardCheck = await this.checkGuard(body, 'ai_assist', sender.handle);
+    if (!guardCheck.allowed) {
+      return guardCheck.result;
+    }
+
+    const replyToMessageId = toNonEmptyString(args.replyToMessageId);
+    const message = this.store.createGroupMessage(groupId, {
+      senderActorId: sender.actorId,
+      senderHandle: sender.handle,
+      senderDisplayName: sender.displayName,
+      senderKind: sender.kind,
+      body,
+      kind: 'chat',
+      replyToMessageId,
+    });
+
+    this.broadcast?.({
+      type: 'group_message',
+      groupId,
+      message,
+    });
+
+    return toolOk({
+      ok: true,
+      groupId,
+      messageId: message.id,
+      senderHandle: message.senderHandle,
+      message,
+    });
+  }
+
+  private async handlePromoteToWiki(
+    args: Record<string, unknown>,
+  ): Promise<McpToolCallResult> {
+    const title = toNonEmptyString(args.title);
+    const body = toNonEmptyString(args.body);
+    if (!title || !body) {
+      return toolError('dkg_promote_to_wiki requires title and body');
+    }
+    const modeRaw = toNonEmptyString(args.mode);
+    const mode =
+      modeRaw === 'note' || modeRaw === 'plan' || modeRaw === 'group' || modeRaw === 'message'
+        ? modeRaw
+        : 'note';
+
+    const guardCheck = await this.checkGuard(
+      `${title}\n${body}`,
+      'ai_assist',
+      this.store.getSelfIdentity().handle,
+    );
+    if (!guardCheck.allowed) {
+      return guardCheck.result;
+    }
+
+    if (!this.wikiBridge) {
+      return toolError('DKG-Wiki bridge is not configured on this daemon');
+    }
+
+    const now = new Date().toISOString();
+    const syntheticItem = this.store.createItem({
+      mode: mode === 'group' || mode === 'message' ? 'note' : mode,
+      title: title.slice(0, 200),
+      body,
+      visibility: 'private',
+    });
+    const result = await this.wikiBridge.promoteItemToWiki({
+      ...syntheticItem,
+      updatedAt: now,
+    });
+    if (!result.ok) {
+      return toolError(result.error || 'Failed to promote content to DKG-Wiki');
+    }
+    return toolOk({
+      ok: true,
+      wikiUrl: result.wikiUrl,
+      workspaceId: result.workspaceId,
+      projectId: result.projectId,
+      node: result.node,
+      title: syntheticItem.title,
+    });
   }
 
   private readResource(
