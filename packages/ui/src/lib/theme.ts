@@ -146,10 +146,64 @@ function darkenHex(hex: string, factor = 0.82): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
-export type SidekickSurfaceTheme = 'daylight' | 'stone' | 'platinum' | 'matte' | 'midnight';
+export type SidekickSurfaceTheme =
+  | 'daylight'
+  | 'stone'
+  | 'platinum'
+  | 'midnight'
+  | 'obsidian'
+  | 'titanium'
+  | 'matte';
 
 export function isLightSurfaceTheme(theme: SidekickSurfaceTheme): boolean {
   return theme === 'daylight' || theme === 'stone' || theme === 'platinum';
+}
+
+const DARK_THEME_CHROME_ACCENTS: Record<
+  'midnight' | 'obsidian' | 'titanium' | 'matte',
+  { accentHex: string; secondaryHex: string; glowRgba: string; softTintRgba: string }
+> = {
+  midnight: {
+    accentHex: '#e2e8f0',
+    secondaryHex: '#94a3b8',
+    glowRgba: 'rgba(226, 232, 240, 0.16)',
+    softTintRgba: 'rgba(255, 255, 255, 0.08)',
+  },
+  obsidian: {
+    accentHex: '#f3f4f6',
+    secondaryHex: '#9ca3af',
+    glowRgba: 'rgba(243, 244, 246, 0.14)',
+    softTintRgba: 'rgba(255, 255, 255, 0.07)',
+  },
+  titanium: {
+    accentHex: '#e2e8f0',
+    secondaryHex: '#94a3b8',
+    glowRgba: 'rgba(203, 213, 225, 0.16)',
+    softTintRgba: 'rgba(226, 232, 240, 0.08)',
+  },
+  matte: {
+    accentHex: '#e8dfd1',
+    secondaryHex: '#b8a894',
+    glowRgba: 'rgba(232, 223, 209, 0.15)',
+    softTintRgba: 'rgba(235, 222, 202, 0.08)',
+  },
+};
+
+function getActiveSurfaceTheme(): SidekickSurfaceTheme {
+  if (typeof document === 'undefined') return 'midnight';
+  const t = document.documentElement.dataset.sidekickTheme;
+  if (
+    t === 'daylight' ||
+    t === 'stone' ||
+    t === 'platinum' ||
+    t === 'midnight' ||
+    t === 'obsidian' ||
+    t === 'titanium' ||
+    t === 'matte'
+  ) {
+    return t;
+  }
+  return 'midnight';
 }
 
 /**
@@ -192,7 +246,23 @@ export function resolveModeTheme(
     customization?.customModeAccents?.[mode]?.trim();
 
   if (!override) {
-    if (!light) return base;
+    if (!light) {
+      const surface = getActiveSurfaceTheme();
+      const calm =
+        surface === 'midnight' ||
+        surface === 'obsidian' ||
+        surface === 'titanium' ||
+        surface === 'matte'
+          ? DARK_THEME_CHROME_ACCENTS[surface]
+          : DARK_THEME_CHROME_ACCENTS.midnight;
+      return {
+        ...base,
+        accentHex: calm.accentHex,
+        secondaryHex: calm.secondaryHex,
+        glowRgba: calm.glowRgba,
+        softTintRgba: calm.softTintRgba,
+      };
+    }
     const jewel = LIGHT_SURFACE_MODE_ACCENTS[mode];
     const rgb = hexToRgb(jewel.accentHex);
     if (!rgb) return base;

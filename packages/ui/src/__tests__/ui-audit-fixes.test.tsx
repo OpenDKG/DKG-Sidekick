@@ -252,4 +252,34 @@ describe('EdgePill screenshot pill exit', () => {
     });
     expect(spies.onExpand).toHaveBeenCalledWith(true);
   });
+
+  it('switches directly to Micro-Dot via the 1-click pill button without expanding', () => {
+    const onExpand = vi.fn();
+    const onToggleMicro = vi.fn();
+    view = render(
+      <EdgePill
+        mood="idle"
+        mode="group"
+        displayMode="pill"
+        dockSide="right"
+        unreadCount={0}
+        dkgConnected
+        hasRunningHandoff={false}
+        customization={customization}
+        onExpand={onExpand}
+        onToggleMicro={onToggleMicro}
+        onDragExpand={vi.fn()}
+      />,
+    );
+
+    const microBtn = view.container.querySelector<HTMLButtonElement>(
+      '[data-testid="pill-to-micro-btn"]',
+    );
+    expect(microBtn).toBeTruthy();
+    act(() => {
+      microBtn!.click();
+    });
+    expect(onToggleMicro).toHaveBeenCalledTimes(1);
+    expect(onExpand).not.toHaveBeenCalled();
+  });
 });

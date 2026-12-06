@@ -1,34 +1,122 @@
 @import "tailwindcss";
 
-/* Theme 1: Sidekick Midnight Glass (Velvet Graphite-Indigo) */
+/* Theme 1 (Dark): Fluid Glass (OpenFluidGlass-inspired refractive frosted glass) */
 :root,
 html[data-sidekick-theme='midnight'] {
   color-scheme: dark;
   --font-sans: system-ui, 'Segoe UI Variable Display', 'Segoe UI Variable', 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
 
-  --mode-accent: #38bdf8;
-  --mode-secondary: #818cf8;
-  --mode-glow: rgba(56, 189, 248, 0.28);
-  --mode-soft-tint: rgba(56, 189, 248, 0.14);
+  --mode-accent: #e2e8f0;
+  --mode-secondary: #94a3b8;
+  --mode-glow: rgba(226, 232, 240, 0.16);
+  --mode-soft-tint: rgba(255, 255, 255, 0.08);
 
-  --surface-panel: rgba(16, 19, 30, 0.84);
-  --surface-rail: rgba(13, 16, 26, 0.78);
-  --surface-card: rgba(28, 32, 48, 0.82);
-  --surface-card-hover: rgba(38, 44, 66, 0.92);
-  --surface-popover: rgba(20, 24, 38, 0.97);
-  --surface-input: rgba(255, 255, 255, 0.075);
-  --surface-chip: rgba(255, 255, 255, 0.095);
-  --surface-dock: rgba(255, 255, 255, 0.065);
-  --border-subtle: rgba(255, 255, 255, 0.11);
-  --border-strong: rgba(255, 255, 255, 0.22);
-  --specular-top: inset 0 1px 0.5px rgba(255, 255, 255, 0.18);
-  --text-primary: #f5f5f7;
+  --surface-panel: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(19, 25, 38, 0.72) 42%, rgba(12, 16, 26, 0.84) 100%);
+  --surface-rail: rgba(255, 255, 255, 0.03);
+  --surface-card: rgba(255, 255, 255, 0.065);
+  --surface-card-hover: rgba(255, 255, 255, 0.11);
+  --surface-popover: rgba(16, 22, 34, 0.96);
+  --surface-input: rgba(8, 12, 20, 0.42);
+  --surface-chip: rgba(255, 255, 255, 0.065);
+  --surface-dock: rgba(255, 255, 255, 0.055);
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.26);
+  --specular-top: inset 0 1.5px 0.5px rgba(255, 255, 255, 0.30);
+  --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
   --axiom-grid: transparent;
-  --pill-bg: rgba(16, 19, 30, 0.88);
-  --panel-shadow: 0 32px 84px -20px rgba(0, 0, 0, 0.74), inset 0 1px 0.5px rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --pill-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(16, 22, 34, 0.78));
+  --pill-border: rgba(255, 255, 255, 0.28);
+  --pill-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.72), inset 0 1.5px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  --tab-active-bg: rgba(255, 255, 255, 0.14);
+  --tab-active-border: rgba(255, 255, 255, 0.28);
+  --tab-active-text: #f8fafc;
+  --tab-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px -6px rgba(0, 0, 0, 0.45);
+  --chat-canvas-bg: rgba(8, 12, 20, 0.34);
+  --chat-canvas-image: radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.045), transparent 46%), radial-gradient(circle at 84% 78%, rgba(148, 185, 235, 0.05), transparent 48%);
+  --bubble-in-bg: rgba(255, 255, 255, 0.075);
+  --bubble-out-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.08));
+  --send-btn-bg: #f1f5f9;
+  --send-btn-text: #0f172a;
+  --panel-shadow: 0 34px 90px -22px rgba(0, 0, 0, 0.78), inset 0 1.5px 0.5px rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.06), inset 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Theme 2 (Dark): Quiet Obsidian (Calm matte charcoal + subtle topographic chat wallpaper) */
+html[data-sidekick-theme='obsidian'] {
+  color-scheme: dark;
+  --mode-accent: #f3f4f6;
+  --mode-secondary: #9ca3af;
+  --mode-glow: rgba(243, 244, 246, 0.14);
+  --mode-soft-tint: rgba(255, 255, 255, 0.07);
+
+  --surface-panel: #111318;
+  --surface-rail: #0d0f13;
+  --surface-card: #171a22;
+  --surface-card-hover: #1f2430;
+  --surface-popover: #14171e;
+  --surface-input: #0d0f14;
+  --surface-chip: #171a21;
+  --surface-dock: #151820;
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --text-primary: #f3f4f6;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b95a7;
+  --pill-bg: #14171e;
+  --pill-border: rgba(255, 255, 255, 0.14);
+  --pill-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --tab-active-bg: #f3f4f6;
+  --tab-active-border: #ffffff;
+  --tab-active-text: #0b0d12;
+  --tab-active-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.55);
+  --chat-canvas-bg: #0d0f14;
+  --chat-canvas-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.038' stroke-width='1'%3E%3Cpath d='M0 60 Q 60 20 120 60 T 240 60'/%3E%3Cpath d='M0 140 Q 60 100 120 140 T 240 140'/%3E%3Cpath d='M0 220 Q 60 180 120 220 T 240 220'/%3E%3C/g%3E%3C/svg%3E");
+  --bubble-in-bg: #171a22;
+  --bubble-out-bg: #1f2430;
+  --send-btn-bg: #f3f4f6;
+  --send-btn-text: #0b0d12;
+  --panel-shadow: 0 32px 84px -20px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Theme 3 (Dark): Smoked Titanium (Anodized cool dark brushed gunmetal) */
+html[data-sidekick-theme='titanium'] {
+  color-scheme: dark;
+  --mode-accent: #e2e8f0;
+  --mode-secondary: #94a3b8;
+  --mode-glow: rgba(203, 213, 225, 0.16);
+  --mode-soft-tint: rgba(226, 232, 240, 0.08);
+
+  --surface-panel: #181c23;
+  --surface-rail: rgba(12, 15, 20, 0.65);
+  --surface-card: rgba(34, 40, 50, 0.86);
+  --surface-card-hover: rgba(46, 54, 68, 0.94);
+  --surface-popover: #1b2028;
+  --surface-input: rgba(11, 14, 19, 0.65);
+  --surface-chip: rgba(255, 255, 255, 0.055);
+  --surface-dock: rgba(255, 255, 255, 0.05);
+  --border-subtle: rgba(203, 213, 225, 0.13);
+  --border-strong: rgba(203, 213, 225, 0.26);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --pill-bg: linear-gradient(155deg, #252b35, #161a21);
+  --pill-border: rgba(203, 213, 225, 0.22);
+  --pill-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --tab-active-bg: linear-gradient(160deg, rgba(226, 232, 240, 0.16), rgba(148, 163, 184, 0.08));
+  --tab-active-border: rgba(226, 232, 240, 0.28);
+  --tab-active-text: #f8fafc;
+  --tab-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+  --chat-canvas-bg: rgba(11, 14, 19, 0.62);
+  --chat-canvas-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 40%);
+  --bubble-in-bg: rgba(34, 40, 50, 0.85);
+  --bubble-out-bg: linear-gradient(145deg, rgba(56, 66, 82, 0.88), rgba(40, 48, 60, 0.9));
+  --send-btn-bg: #e2e8f0;
+  --send-btn-text: #0f172a;
+  --panel-shadow: 0 32px 84px -18px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 /* Theme 2: Warm Paper Light (Rich Sunlit Parchment & Espresso Ink) */
@@ -94,25 +182,42 @@ html[data-sidekick-theme='platinum'] {
   --panel-shadow: 0 30px 76px -18px rgba(15, 23, 42, 0.34), 0 4px 16px -4px rgba(15, 23, 42, 0.16), inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.16);
 }
 
-/* Theme 5: Matte Carbon (Deep Bead-Blasted Volcanic Basalt & Grainy Matte Finish) */
+/* Theme 5 (Dark): Warm Espresso Matte (Deep warm charcoal-espresso & champagne-ivory ink) */
 html[data-sidekick-theme='matte'] {
   color-scheme: dark;
-  --surface-panel: rgba(24, 25, 29, 0.94);
-  --surface-rail: rgba(18, 19, 22, 0.96);
-  --surface-card: rgba(34, 36, 41, 0.94);
-  --surface-card-hover: rgba(44, 46, 53, 0.98);
-  --surface-popover: #1e2024;
-  --surface-input: rgba(255, 255, 255, 0.065);
-  --surface-chip: rgba(255, 255, 255, 0.085);
-  --surface-dock: rgba(30, 32, 37, 0.92);
-  --border-subtle: rgba(255, 255, 255, 0.10);
-  --border-strong: rgba(255, 255, 255, 0.21);
-  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --text-primary: #f2f1ed;
-  --text-secondary: #cbc9c2;
-  --text-muted: #929089;
-  --pill-bg: rgba(24, 25, 29, 0.96);
-  --panel-shadow: 0 32px 84px -20px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.10), inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  --mode-accent: #e8dfd1;
+  --mode-secondary: #b8a894;
+  --mode-glow: rgba(232, 223, 209, 0.15);
+  --mode-soft-tint: rgba(235, 222, 202, 0.08);
+
+  --surface-panel: #171513;
+  --surface-rail: rgba(14, 13, 11, 0.82);
+  --surface-card: #211e1b;
+  --surface-card-hover: #2b2722;
+  --surface-popover: #1c1916;
+  --surface-input: rgba(14, 12, 11, 0.65);
+  --surface-chip: rgba(235, 222, 202, 0.06);
+  --surface-dock: rgba(235, 222, 202, 0.055);
+  --border-subtle: rgba(235, 222, 202, 0.11);
+  --border-strong: rgba(235, 222, 202, 0.24);
+  --specular-top: inset 0 1px 0 rgba(245, 235, 220, 0.09);
+  --text-primary: #f5efe6;
+  --text-secondary: #d4cabd;
+  --text-muted: #9e9487;
+  --pill-bg: linear-gradient(155deg, #24211d, #161412);
+  --pill-border: rgba(235, 222, 202, 0.18);
+  --pill-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(245, 235, 220, 0.12);
+  --tab-active-bg: rgba(235, 222, 202, 0.13);
+  --tab-active-border: rgba(235, 222, 202, 0.26);
+  --tab-active-text: #f7f2ea;
+  --tab-active-shadow: inset 0 1px 0 rgba(245, 235, 220, 0.14), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+  --chat-canvas-bg: rgba(14, 12, 11, 0.65);
+  --chat-canvas-image: radial-gradient(circle at 22% 18%, rgba(214, 190, 158, 0.045), transparent 52%);
+  --bubble-in-bg: #211e1b;
+  --bubble-out-bg: #2b2722;
+  --send-btn-bg: #e8dfd1;
+  --send-btn-text: #171513;
+  --panel-shadow: 0 32px 84px -20px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(245, 235, 220, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.45);
 }
 
 /* Universal Light/Stone/Platinum Semantic Adaptation (zero dark remnants) */
@@ -325,8 +430,29 @@ html[data-sidekick-theme='platinum'] .sidekick-aurora-canvas {
 }
 
 html[data-sidekick-theme='matte'] .sidekick-aurora-canvas {
-  background-color: #141518;
-  background-image: url('/assets/wallpaper-matte.svg');
+  background-color: #121110;
+  background-image:
+    radial-gradient(circle at 25% 20%, rgba(214, 190, 158, 0.07), transparent 54%),
+    linear-gradient(155deg, #121110 0%, #171513 55%, #0e0d0c 100%);
+}
+
+html[data-sidekick-theme='obsidian'] .sidekick-aurora-canvas {
+  background-color: #090a0d;
+  background-image:
+    radial-gradient(circle at 22% 16%, rgba(255, 255, 255, 0.035), transparent 52%),
+    linear-gradient(160deg, #090a0d 0%, #0e1015 55%, #08090c 100%);
+}
+
+html[data-sidekick-theme='titanium'] .sidekick-aurora-canvas {
+  background-color: #12161c;
+  background-image: linear-gradient(135deg, #1b2028 0%, #12161c 48%, #0d1015 100%);
+}
+
+/* Subtle, calm chat canvas wallpaper across all themes */
+.sk-chat-canvas {
+  background-color: var(--chat-canvas-bg, var(--surface-input));
+  background-image: var(--chat-canvas-image, none);
+  border: 1px solid var(--border-subtle);
 }
 
 .sidekick-aurora-blob-1 {
@@ -435,6 +561,23 @@ html[data-sidekick-theme='platinum'] .card-2030 {
     linear-gradient(145deg, rgba(255, 255, 255, 0.32) 0%, rgba(226, 232, 240, 0.08) 55%, rgba(148, 163, 184, 0.14) 100%);
   background-repeat: repeat, no-repeat;
   background-size: 200px 200px, 100% 100%;
+}
+
+/* Smoked Titanium: horizontal CNC micro-brushed dark gunmetal texture */
+html[data-sidekick-theme='titanium'] .glass-2030-panel {
+  background-color: #181c23;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.08'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23b)'/%3E%3C/svg%3E"),
+    linear-gradient(140deg, rgba(255, 255, 255, 0.06) 0%, transparent 45%, rgba(0, 0, 0, 0.25) 100%);
+  background-repeat: repeat, no-repeat;
+  background-size: 220px 220px, 100% 100%;
+  backdrop-filter: blur(16px) saturate(110%);
+  -webkit-backdrop-filter: blur(16px) saturate(110%);
+}
+
+html[data-sidekick-theme='obsidian'] .glass-2030-panel {
+  backdrop-filter: blur(12px) saturate(105%);
+  -webkit-backdrop-filter: blur(12px) saturate(105%);
 }
 
 /* Bead-blasted dark grainy matte carbon surface directly on panel & cards */

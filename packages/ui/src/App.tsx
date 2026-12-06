@@ -353,13 +353,17 @@ export function App() {
   const [visibility, setVisibility] = useState<Visibility>('private');
 
   const [identityOpen, setIdentityOpen] = useState(false);
-  const [uiTheme, setUiTheme] = useState<'daylight' | 'stone' | 'platinum' | 'matte' | 'midnight'>(() => {
+  const [uiTheme, setUiTheme] = useState<
+    'daylight' | 'stone' | 'platinum' | 'midnight' | 'obsidian' | 'titanium' | 'matte'
+  >(() => {
     try {
       const saved =
         localStorage.getItem('dkg-sidekick-theme') ??
         localStorage.getItem('dkg-sidekick-ui-theme');
       if (
         saved === 'midnight' ||
+        saved === 'obsidian' ||
+        saved === 'titanium' ||
         saved === 'matte' ||
         saved === 'stone' ||
         saved === 'platinum' ||
@@ -388,10 +392,14 @@ export function App() {
         : cur === 'stone'
           ? 'platinum'
           : cur === 'platinum'
-            ? 'matte'
-            : cur === 'matte'
-              ? 'midnight'
-              : 'daylight',
+            ? 'midnight'
+            : cur === 'midnight'
+              ? 'obsidian'
+              : cur === 'obsidian'
+                ? 'titanium'
+                : cur === 'titanium'
+                  ? 'matte'
+                  : 'daylight',
     );
   }, []);
   const [recoveryBackupOpen, setRecoveryBackupOpen] = useState(false);
@@ -3339,6 +3347,7 @@ export function App() {
                     if (isTauriRuntime()) void setTauriPillSize(76, 128);
                   }}
                   onExpand={expandPanel}
+                  onToggleMicro={minimizeToMicro}
                   onDragExpand={(files) => {
                     expandPanel(false);
                     setDropShelfOpen(true);
@@ -3615,10 +3624,14 @@ export function App() {
                           : uiTheme === 'stone'
                             ? 'Theme: Mineral Marble (click for Brushed Platinum)'
                             : uiTheme === 'platinum'
-                              ? 'Theme: Brushed Platinum (click for Matte Carbon)'
-                              : uiTheme === 'matte'
-                                ? 'Theme: Matte Carbon (click for Midnight Glass)'
-                                : 'Theme: Midnight Glass (click for Warm Paper Light)'
+                              ? 'Theme: Brushed Platinum (click for Fluid Glass)'
+                              : uiTheme === 'midnight'
+                                ? 'Theme: Fluid Glass (click for Quiet Obsidian)'
+                                : uiTheme === 'obsidian'
+                                  ? 'Theme: Quiet Obsidian (click for Smoked Titanium)'
+                                  : uiTheme === 'titanium'
+                                    ? 'Theme: Smoked Titanium (click for Warm Espresso)'
+                                    : 'Theme: Warm Espresso (click for Warm Paper Light)'
                       }
                       title={
                         uiTheme === 'daylight'
@@ -3626,10 +3639,14 @@ export function App() {
                           : uiTheme === 'stone'
                             ? 'Theme: Mineral Marble → Brushed Platinum'
                             : uiTheme === 'platinum'
-                              ? 'Theme: Brushed Platinum → Matte Carbon'
-                              : uiTheme === 'matte'
-                                ? 'Theme: Matte Carbon → Midnight Glass'
-                                : 'Theme: Midnight Glass → Warm Paper'
+                              ? 'Theme: Brushed Platinum → Fluid Glass'
+                              : uiTheme === 'midnight'
+                                ? 'Theme: Fluid Glass → Quiet Obsidian'
+                                : uiTheme === 'obsidian'
+                                  ? 'Theme: Quiet Obsidian → Smoked Titanium'
+                                  : uiTheme === 'titanium'
+                                    ? 'Theme: Smoked Titanium → Warm Espresso'
+                                    : 'Theme: Warm Espresso → Warm Paper'
                       }
                       onClick={() => {
                         playClickTick();

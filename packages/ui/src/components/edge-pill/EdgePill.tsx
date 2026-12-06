@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { motion } from 'motion/react';
 import { Camera, Crop, Monitor, Pause, Play, Square, X } from 'lucide-react';
 import type { BotMood, UiCustomization, WorkspaceMode } from '@dkg-mini/shared';
 import { isTauriRuntime, setTauriPillSize, snapTauriAfterDrag, startTauriWindowDrag, type DockSide } from '../../lib/tauri';
-import { getIconShapeStyle, SPRING_COZY } from '../../lib/theme';
-import { useResolvedModeTheme } from '../../lib/customizationContext';
+import { getIconShapeStyle, isLightSurfaceTheme, SPRING_COZY } from '../../lib/theme';
+import { UiThemeContext, useResolvedModeTheme } from '../../lib/customizationContext';
 import { cn } from '../../lib/cn';
 import { formatRecTime, type CapturePillMode } from '../capture/CaptureControls';
 import { PocketBot } from '../mascot/PocketBot';
@@ -28,6 +28,7 @@ interface EdgePillProps {
   onStopRecording?: () => void;
   onExitCapturePill?: () => void;
   onExpand: (viaHover?: boolean) => void;
+  onToggleMicro?: () => void;
   onDragExpand: (files?: File[]) => void;
   onPreviewDragDelta?: (dx: number, dy: number) => void;
   onDockSideSnapped?: (side: DockSide) => void;
@@ -52,6 +53,7 @@ export function EdgePill({
   onStopRecording,
   onExitCapturePill,
   onExpand,
+  onToggleMicro,
   onDragExpand,
   onPreviewDragDelta,
   onDockSideSnapped,
@@ -79,6 +81,8 @@ export function EdgePill({
   const suppressHoverUntilRef = useRef<number>(0);
 
   const modeTheme = useResolvedModeTheme(mode, customization);
+  const surfaceTheme = useContext(UiThemeContext);
+  const isLightSurface = isLightSurfaceTheme(surfaceTheme);
   const effectiveMood: BotMood = hovered && mood === 'idle' ? 'peeking' : mood;
   const isRight = dockSide === 'right';
   const isMicro = displayMode === 'micro';
@@ -132,8 +136,9 @@ export function EdgePill({
     clearHoverTimer();
   };
 
-  const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+  const handlePointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
+    if ((e.target as HTMLElement | null)?.closest('[data-pill-action="true"]')) return;
     pointerStateRef.current = {
       active: true,
       startX: e.clientX,
@@ -144,7 +149,7 @@ export function EdgePill({
     };
   };
 
-  const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+  const handlePointerMove = (e: PointerEvent<HTMLElement>) => {
     const st = pointerStateRef.current;
     if (!st.active) return;
 
@@ -180,7 +185,8 @@ export function EdgePill({
     }
   };
 
-  const handlePointerUp = (e: PointerEvent<HTMLButtonElement>) => {
+  const handlePointerUp = (e: PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement | null)?.closest('[data-pill-action="true"]')) return;
     const st = pointerStateRef.current;
     const wasDrag = st.didDrag;
     st.active = false;
@@ -203,14 +209,14 @@ export function EdgePill({
     }
   };
 
-  const handleDragEnterOrOver = (e: DragEvent<HTMLButtonElement>) => {
+  const handleDragEnterOrOver = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     clearHoverTimer();
     onDragExpand();
   };
 
-  const handleDrop = (e: DragEvent<HTMLButtonElement>) => {
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     clearHoverTimer();
@@ -243,8 +249,13 @@ export function EdgePill({
         className="glass-2030-panel select-none-chrome group relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center overflow-visible cozy-morph focus:outline-none"
         style={{
           ...shapeStyle,
-          border: `1.5px solid ${modeTheme.accentHex}b5`,
-          boxShadow: `var(--panel-shadow), 0 0 18px ${modeTheme.glowRgba}`,
+          background: isLightSurface ? undefined : 'var(--pill-bg, var(--surface-panel))',
+          border: isLightSurface
+            ? `1.5px solid ${modeTheme.accentHex}b5`
+            : '1px solid var(--pill-border, var(--border-strong))',
+          boxShadow: isLightSurface
+            ? `var(--panel-shadow), 0 0 18px ${modeTheme.glowRgba}`
+            : 'var(--pill-shadow, var(--panel-shadow))',
         }}
       >
         {hasRunningHandoff && (
@@ -468,126 +479,165 @@ export function EdgePill({
   }
 
   return (
-    <motion.button
-      type="button"
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onDragEnter={handleDragEnterOrOver}
-      onDragOver={handleDragEnterOrOver}
-      onDrop={handleDrop}
-      onContextMenu={onContextMenu}
-      title="Open Pocket Bot (Alt+Space) · Drag to move · Drop files to stage"
-      aria-label="Open Pocket Bot sidecar"
+    <motion.div
       initial={{ opacity: 0, x: isRight ? 18 : -18, scale: 0.92 }}
       animate={{ opacity: 1, x: 0, scale: 1 }}
       exit={{ opacity: 0, x: isRight ? 18 : -18, scale: 0.92 }}
-      whileHover={{ scale: 1.04, x: isRight ? -3 : 3 }}
-      whileTap={{ scale: 0.96 }}
+      whileHover={{ scale: 1.03, x: isRight ? -2 : 2 }}
       transition={SPRING_COZY}
-      className={cn(
-        'glass-2030-panel select-none-chrome group relative flex h-[118px] w-[54px] cursor-pointer flex-col items-center justify-between overflow-visible py-3 cozy-morph focus:outline-none',
-        isRight ? 'rounded-l-[26px] rounded-r-[14px]' : 'rounded-r-[26px] rounded-l-[14px]',
-      )}
-      style={{
-        color: 'var(--text-primary)',
-        border: `1px solid ${modeTheme.accentHex}70`,
-        boxShadow: `var(--panel-shadow), inset 0 1px 0.5px rgba(255,255,255,0.42), 0 0 22px -6px ${modeTheme.glowRgba}`,
-      }}
+      className="relative inline-flex"
     >
-      {hasRunningHandoff && (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 62 126"
-          className="pointer-events-none absolute -inset-1 h-[126px] w-[62px]"
-        >
-          <rect
-            x="2"
-            y="2"
-            width="58"
-            height="122"
-            rx="24"
-            fill="none"
-            stroke={modeTheme.accentHex}
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeDasharray="64 230"
-            className="pb-run-outline"
-          />
-        </svg>
-      )}
-
-      <span
-        aria-hidden="true"
+      <motion.button
+        type="button"
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onDragEnter={handleDragEnterOrOver}
+        onDragOver={handleDragEnterOrOver}
+        onDrop={handleDrop}
+        onContextMenu={onContextMenu}
+        title="Open Pocket Bot (Alt+Space) · Drag to move · Drop files to stage"
+        aria-label="Open Pocket Bot sidecar"
+        whileTap={{ scale: 0.97 }}
+        transition={SPRING_COZY}
         className={cn(
-          'absolute top-3.5 bottom-3.5 w-[3px] rounded-full cozy-morph',
-          isRight ? 'right-[3.5px]' : 'left-[3.5px]',
+          'glass-2030-panel select-none-chrome group relative flex h-[126px] w-[54px] cursor-pointer flex-col items-center justify-between overflow-visible py-2.5 px-1.5 cozy-morph focus:outline-none',
+          isRight ? 'rounded-l-[26px] rounded-r-[14px]' : 'rounded-r-[26px] rounded-l-[14px]',
         )}
         style={{
-          background: `linear-gradient(180deg, ${modeTheme.accentHex}, ${modeTheme.secondaryHex})`,
-          boxShadow: `0 0 10px ${modeTheme.accentHex}88`,
+          color: 'var(--text-primary)',
+          background: isLightSurface ? undefined : 'var(--pill-bg, var(--surface-panel))',
+          border: isLightSurface
+            ? `1px solid ${modeTheme.accentHex}70`
+            : '1px solid var(--pill-border, var(--border-strong))',
+          boxShadow: isLightSurface
+            ? `var(--panel-shadow), inset 0 1px 0.5px rgba(255,255,255,0.42), 0 0 22px -6px ${modeTheme.glowRgba}`
+            : 'var(--pill-shadow, var(--panel-shadow))',
         }}
-      />
+      >
+        {hasRunningHandoff && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 62 134"
+            className="pointer-events-none absolute -inset-1 h-[134px] w-[62px]"
+          >
+            <rect
+              x="2"
+              y="2"
+              width="58"
+              height="130"
+              rx="24"
+              fill="none"
+              stroke={modeTheme.accentHex}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray="64 230"
+              className="pb-run-outline"
+            />
+          </svg>
+        )}
 
-      {unreadCount > 0 && (
-        <motion.span
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={SPRING_COZY}
-          className={cn(
-            'font-mono-axiom absolute -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white shadow-md',
-            isRight ? '-left-1.5' : '-right-1.5',
-          )}
+        {isLightSurface && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute top-3.5 bottom-3.5 w-[3px] rounded-full cozy-morph',
+              isRight ? 'right-[3.5px]' : 'left-[3.5px]',
+            )}
+            style={{
+              background: `linear-gradient(180deg, ${modeTheme.accentHex}, ${modeTheme.secondaryHex})`,
+              boxShadow: `0 0 10px ${modeTheme.accentHex}88`,
+            }}
+          />
+        )}
+
+        {unreadCount > 0 && (
+          <motion.span
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={SPRING_COZY}
+            className={cn(
+              'font-mono-axiom absolute -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold shadow-md',
+              isRight ? '-left-1.5' : '-right-1.5',
+            )}
+            style={{
+              background: isLightSurface
+                ? `linear-gradient(135deg, ${modeTheme.accentHex}, ${modeTheme.secondaryHex})`
+                : 'var(--send-btn-bg, #f1f5f9)',
+              color: isLightSurface ? '#ffffff' : 'var(--send-btn-text, #0f172a)',
+            }}
+          >
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </motion.span>
+        )}
+
+        {/* Top Row: subtle status dot (room on right for floating 1-click Micro-Dot button) */}
+        <div className={cn('flex h-4 w-full items-center', onToggleMicro ? 'justify-start pl-2' : 'justify-center')}>
+          <span
+            className={cn(
+              'h-1.5 w-1.5 rounded-full transition-colors',
+              dkgConnected ? 'animate-pulse' : '',
+            )}
+            style={{
+              backgroundColor: dkgConnected ? '#34d399' : '#f59e0b',
+              boxShadow: dkgConnected
+                ? '0 0 6px rgba(52, 211, 153, 0.7)'
+                : '0 0 6px rgba(245, 158, 11, 0.65)',
+            }}
+          />
+        </div>
+
+        <div
+          className="relative flex h-9 w-9 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105"
           style={{
-            background: `linear-gradient(135deg, ${modeTheme.accentHex}, ${modeTheme.secondaryHex})`,
-            boxShadow: `0 0 12px ${modeTheme.glowRgba}`,
+            background: isLightSurface ? modeTheme.softTintRgba : 'rgba(255, 255, 255, 0.06)',
+            border: isLightSurface
+              ? `1px solid ${modeTheme.accentHex}38`
+              : '1px solid rgba(255, 255, 255, 0.12)',
+            boxShadow: isLightSurface ? 'inset 0 1px 0 rgba(255,255,255,0.35)' : undefined,
           }}
         >
-          {unreadCount > 9 ? '9+' : unreadCount}
-        </motion.span>
-      )}
+          <PocketBot
+            mood={effectiveMood}
+            mode={mode}
+            size="sm"
+            dockSide={dockSide}
+            focusDnd={customization.focusDndMode}
+            accentHex={modeTheme.accentHex}
+            secondaryHex={modeTheme.secondaryHex}
+            glowRgba={modeTheme.glowRgba}
+          />
+        </div>
 
-      <div className="flex items-center gap-1">
         <span
-          className={cn(
-            'h-2 w-2 rounded-full transition-colors',
-            dkgConnected ? 'animate-pulse' : '',
-          )}
-          style={{
-            backgroundColor: dkgConnected ? '#10b981' : '#f59e0b',
-            boxShadow: dkgConnected ? '0 0 8px rgba(16, 185, 129, 0.72)' : '0 0 8px rgba(245, 158, 11, 0.65)',
+          className="font-mono-axiom text-[8.5px] font-semibold uppercase tracking-[0.14em]"
+          style={{ color: isLightSurface ? modeTheme.accentHex : 'var(--text-secondary)' }}
+        >
+          {modeTheme.shortLabel}
+        </span>
+      </motion.button>
+
+      {onToggleMicro && (
+        <button
+          type="button"
+          data-pill-action="true"
+          data-compact-dot="true"
+          data-testid="pill-to-micro-btn"
+          title="Switch to Micro-Dot"
+          aria-label="Switch to Micro-Dot"
+          onMouseEnter={() => clearHoverTimer()}
+          onClick={(e) => {
+            e.stopPropagation();
+            clearHoverTimer();
+            onToggleMicro();
           }}
-        />
-      </div>
-
-      <div
-        className="relative flex h-10 w-10 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105"
-        style={{
-          background: modeTheme.softTintRgba,
-          border: `1px solid ${modeTheme.accentHex}38`,
-          boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35)`,
-        }}
-      >
-        <PocketBot
-          mood={effectiveMood}
-          mode={mode}
-          size="sm"
-          dockSide={dockSide}
-          focusDnd={customization.focusDndMode}
-          accentHex={modeTheme.accentHex}
-          secondaryHex={modeTheme.secondaryHex}
-          glowRgba={modeTheme.glowRgba}
-        />
-      </div>
-
-      <span
-        className="font-mono-axiom text-[8.5px] font-bold uppercase tracking-[0.14em]"
-        style={{ color: modeTheme.accentHex }}
-      >
-        {modeTheme.shortLabel}
-      </span>
-    </motion.button>
+          className="absolute top-2.5 right-2 z-20 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-[10px] leading-none text-[var(--text-secondary)] transition hover:bg-white/25 hover:text-[var(--text-primary)]"
+        >
+          •
+        </button>
+      )}
+    </motion.div>
   );
 }

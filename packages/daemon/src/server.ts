@@ -31,6 +31,7 @@ import {
   ResolveGroupReportRequestSchema,
   ReviewGroupJoinRequestSchema,
   SendGroupMessageRequestSchema,
+  ToggleGroupReactionRequestSchema,
   TrustLevelSchema,
   UpdateContactRequestSchema,
   UpdateGroupMemberRequestSchema,
@@ -2216,6 +2217,25 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         return;
       }
 
+      const groupReactionMatch = pathname.match(
+        /^\/api\/groups\/([^/]+)\/messages\/([^/]+)\/reactions$/,
+      );
+      if (method === 'POST' && groupReactionMatch) {
+        const groupId = decodeURIComponent(groupReactionMatch[1]);
+        const msgId = decodeURIComponent(groupReactionMatch[2]);
+        const rawBody = await readJsonBody(req, SMALL_JSON_BODY_BYTES);
+        const input = ToggleGroupReactionRequestSchema.parse(rawBody);
+        const message = store.toggleGroupMessageReaction(
+          groupId,
+          msgId,
+          store.getSelfIdentity().actorId,
+          input.emoji,
+        );
+        broadcast({ type: 'group_message', groupId, message });
+        sendJson(res, 200, { message });
+        return;
+      }
+
       const groupPinMatch = pathname.match(/^\/api\/groups\/([^/]+)\/messages\/([^/]+)\/pin$/);
       if (method === 'POST' && groupPinMatch) {
         const groupId = decodeURIComponent(groupPinMatch[1]);
@@ -2258,7 +2278,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
           return;
         }
         if (method === 'POST') {
-          const rawBody = await readJsonBody(req, MEDIUM_JSON_BODY_BYTES);
+          const rawBody = await readJsonBody(req, 640 * 1024);
           const input = SendGroupMessageRequestSchema.parse(rawBody);
           const self = store.getSelfIdentity();
           const preGroup = store.getGroupById(groupId);
@@ -2275,7 +2295,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
             actorId: self.actorId,
             isAdminOrOwner: selfMember.role === 'owner' || selfMember.role === 'admin',
             slowModeSeconds: preGroup.slowModeSeconds ?? 0,
-            body: input.body,
+            body: input.body || '[image]',
           });
           if (!flood.allowed) {
             sendJson(res, 429, {
@@ -2285,21 +2305,23 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
             });
             return;
           }
-          const messageSafety = await evaluateGroupContentSafety({
-            text: input.body,
-            guard,
-            guardMode: store.getRuntimeSettings(config).guardMode,
-            source: 'swm_inbound',
-            actorHandle: self.handle,
-          });
-          if (!messageSafety.allowed) {
-            recordGroupSafetyBlock('swm_inbound', messageSafety, self.handle);
-            sendJson(res, 403, {
-              error: messageSafety.reason,
-              code: messageSafety.code,
-              category: messageSafety.category,
+          if (input.body) {
+            const messageSafety = await evaluateGroupContentSafety({
+              text: input.body,
+              guard,
+              guardMode: store.getRuntimeSettings(config).guardMode,
+              source: 'swm_inbound',
+              actorHandle: self.handle,
             });
-            return;
+            if (!messageSafety.allowed) {
+              recordGroupSafetyBlock('swm_inbound', messageSafety, self.handle);
+              sendJson(res, 403, {
+                error: messageSafety.reason,
+                code: messageSafety.code,
+                category: messageSafety.category,
+              });
+              return;
+            }
           }
           const message = store.createGroupMessage(groupId, {
             senderActorId: self.actorId,
@@ -2307,6 +2329,8 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
             senderDisplayName: self.displayName,
             senderKind: 'human',
             body: input.body,
+            imageUrl: input.imageUrl,
+            imageName: input.imageName,
             kind: 'chat',
             replyToMessageId: input.replyToMessageId,
           });

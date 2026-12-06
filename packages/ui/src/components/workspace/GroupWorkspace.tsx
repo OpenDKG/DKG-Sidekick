@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent,
   type ReactNode,
 } from 'react';
 import {
@@ -22,6 +23,7 @@ import {
   CornerDownRight,
   Crown,
   Flag,
+  Image as ImageIcon,
   Loader2,
   Maximize2,
   MessageSquareText,
@@ -64,6 +66,42 @@ import { cn } from '../../lib/cn';
 
 const LONG_MSG_CHAR_LIMIT = 420;
 const LONG_MSG_LINE_LIMIT = 8;
+const QUICK_REACTIONS = ['👍', '🔥', '❤️', '👀', '✅'] as const;
+
+/** Resize and re-encode a chat photo on canvas (max 1024px, strips EXIF metadata). */
+function compressChatImageToDataUrl(file: File): Promise<{ dataUrl: string; name: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format'));
+      img.onload = () => {
+        const maxDim = 1024;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const webp = canvas.toDataURL('image/webp', 0.82);
+        const dataUrl = webp.startsWith('data:image/webp')
+          ? webp
+          : canvas.toDataURL('image/jpeg', 0.82);
+        const baseName = file.name?.trim() || `image-${Date.now()}.webp`;
+        resolve({ dataUrl, name: baseName.slice(0, 120) });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function groupInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -374,9 +412,12 @@ export function GroupWorkspace({
   const [groupPickerOpen, setGroupPickerOpen] = useState(false);
   const [groupSearch, setGroupSearch] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [stagedImage, setStagedImage] = useState<{ dataUrl: string; name: string } | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; name?: string } | null>(null);
   const [savingWikiMsgId, setSavingWikiMsgId] = useState<string | null>(null);
   const [savedWikiMsgIds, setSavedWikiMsgIds] = useState<Record<string, boolean>>({});
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const chatImageInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isCompactMode) {
@@ -843,16 +884,66 @@ export function GroupWorkspace({
     }
   };
 
+  const handleStageChatImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrorMsg('Please select an image file (PNG, JPG, WebP, or GIF)');
+      return;
+    }
+    setErrorMsg(null);
+    try {
+      const prepared = await compressChatImageToDataUrl(file);
+      setStagedImage(prepared);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to process image');
+    }
+  };
+
+  const handlePickChatImage = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    await handleStageChatImageFile(file);
+  };
+
+  const handleComposerPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void handleStageChatImageFile(file);
+          return;
+        }
+      }
+    }
+  };
+
+  const handleToggleReaction = async (msgId: string, emoji: string) => {
+    if (!activeGroup) return;
+    try {
+      const res = await daemonApi.toggleGroupMessageReaction(activeGroup.id, msgId, emoji);
+      setMessages((prev) => prev.map((m) => (m.id === res.message.id ? res.message : m)));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to toggle reaction');
+    }
+  };
+
   const handleSendMessage = async () => {
-    if (!activeGroup || !chatText.trim() || sendingMsg) return;
+    if (!activeGroup || (!chatText.trim() && !stagedImage) || sendingMsg) return;
     setSendingMsg(true);
     setErrorMsg(null);
     try {
       const res = await daemonApi.sendGroupMessage(activeGroup.id, {
         body: chatText.trim(),
+        ...(stagedImage
+          ? { imageUrl: stagedImage.dataUrl, imageName: stagedImage.name }
+          : {}),
         replyToMessageId: replyTo?.id,
       });
       setChatText('');
+      setStagedImage(null);
       setReplyTo(null);
       stickToBottomRef.current = true;
       setMessages((prev) =>
@@ -1677,7 +1768,7 @@ export function GroupWorkspace({
                   setShowJumpLatest(!nearBottom && visibleMessages.length > 0);
                 }}
                 className={cn(
-                  'cozy-scroll select-text cursor-text space-y-1.5 overflow-y-auto rounded-xl border border-white/[0.06] bg-[var(--surface-input)] p-2.5',
+                  'sk-chat-canvas cozy-scroll select-text cursor-text space-y-2 overflow-y-auto rounded-2xl p-2.5',
                   focusReading ? 'min-h-[420px] max-h-[72vh]' : 'min-h-[340px] max-h-[56vh]',
                 )}
               >
@@ -1840,11 +1931,44 @@ export function GroupWorkspace({
                               </div>
                             </div>
                             {!isExpanded && (
-                              <span className="block w-full truncate text-[11.5px] leading-snug text-[var(--text-secondary)]">
-                                {collapsedSnippet}
+                              <span className="flex w-full items-center gap-1.5 truncate text-[11.5px] leading-snug text-[var(--text-secondary)]">
+                                {msg.imageUrl && (
+                                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-white/10 px-1 py-0.2 text-[9px] font-medium text-[var(--text-primary)]">
+                                    <ImageIcon size={9} />
+                                    <span>Image</span>
+                                  </span>
+                                )}
+                                <span className="truncate">
+                                  {collapsedSnippet || (msg.imageName ?? 'Attached image')}
+                                </span>
                               </span>
                             )}
                           </button>
+
+                          {/* Compact Reaction Pills (always visible if message has reactions) */}
+                          {!isExpanded && msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 px-2.5 pb-1.5">
+                              {Object.entries(msg.reactions).map(([emoji, actorIds]) => {
+                                const mine = actorIds.includes(selfIdentity.actorId);
+                                return (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={() => void handleToggleReaction(msg.id, emoji)}
+                                    className={cn(
+                                      'inline-flex cursor-pointer items-center gap-1 rounded-full border px-1.5 py-0.2 text-[10px] transition',
+                                      mine
+                                        ? 'border-white/30 bg-white/15 text-[var(--text-primary)]'
+                                        : 'border-white/10 bg-white/[0.05] text-[var(--text-secondary)] hover:bg-white/10',
+                                    )}
+                                  >
+                                    <span>{emoji}</span>
+                                    <span className="font-mono-axiom text-[9.5px]">{actorIds.length}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
 
                           {/* Expanded Inline Message Body & Controls */}
                           {isExpanded && (
@@ -1863,9 +1987,71 @@ export function GroupWorkspace({
                                 </button>
                               )}
 
-                              <p className="select-text cursor-text whitespace-pre-wrap break-words text-[12.5px] leading-[1.6] text-slate-100">
-                                {renderBodyWithMentions(visibleBody)}
-                              </p>
+                              {msg.imageUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setLightboxImage({ url: msg.imageUrl!, name: msg.imageName })
+                                  }
+                                  className="group/img block w-full max-w-[320px] cursor-pointer overflow-hidden rounded-xl border border-white/15 bg-black/35 text-left transition hover:border-white/30"
+                                  title="Click to zoom image"
+                                >
+                                  <img
+                                    src={msg.imageUrl}
+                                    alt={msg.imageName ?? 'Group attachment'}
+                                    className="max-h-[210px] w-full object-cover transition group-hover/img:scale-[1.01]"
+                                  />
+                                  <div className="flex items-center justify-between bg-black/35 px-2 py-1 text-[9.5px] text-slate-300">
+                                    <span className="truncate">{msg.imageName ?? 'image.webp'}</span>
+                                    <span className="shrink-0 text-slate-400">Click to zoom</span>
+                                  </div>
+                                </button>
+                              )}
+
+                              {visibleBody && (
+                                <p className="select-text cursor-text whitespace-pre-wrap break-words text-[12.5px] leading-[1.6] text-slate-100">
+                                  {renderBodyWithMentions(visibleBody)}
+                                </p>
+                              )}
+
+                              {/* Quick Emoji Reactions Row */}
+                              <div className="flex flex-wrap items-center gap-1">
+                                {msg.reactions &&
+                                  Object.entries(msg.reactions).map(([emoji, actorIds]) => {
+                                    const mine = actorIds.includes(selfIdentity.actorId);
+                                    return (
+                                      <button
+                                        key={emoji}
+                                        type="button"
+                                        onClick={() => void handleToggleReaction(msg.id, emoji)}
+                                        className={cn(
+                                          'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] transition',
+                                          mine
+                                            ? 'border-white/30 bg-white/15 text-[var(--text-primary)]'
+                                            : 'border-white/10 bg-white/[0.05] text-[var(--text-secondary)] hover:bg-white/10',
+                                        )}
+                                      >
+                                        <span>{emoji}</span>
+                                        <span className="font-mono-axiom text-[9.5px]">
+                                          {actorIds.length}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                <div className="flex items-center gap-0.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-1 py-0.5">
+                                  {QUICK_REACTIONS.map((emoji) => (
+                                    <button
+                                      key={emoji}
+                                      type="button"
+                                      title={`React with ${emoji}`}
+                                      onClick={() => void handleToggleReaction(msg.id, emoji)}
+                                      className="cursor-pointer rounded-full px-1 text-[10.5px] opacity-70 transition hover:scale-110 hover:bg-white/10 hover:opacity-100"
+                                    >
+                                      {emoji}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
 
                               {previewState.isLong && (
                                 <div className="flex items-center gap-2">
@@ -2238,14 +2424,61 @@ export function GroupWorkspace({
                 </div>
               )}
 
-              {/* Message input row */}
+              {stagedImage && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[var(--surface-card)] px-2.5 py-1.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <img
+                      src={stagedImage.dataUrl}
+                      alt={stagedImage.name}
+                      className="h-9 w-9 shrink-0 rounded-lg border border-white/15 object-cover"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate text-[10.5px] font-semibold text-[var(--text-primary)]">
+                        {stagedImage.name}
+                      </div>
+                      <div className="text-[9.5px] text-[var(--text-muted)]">
+                        Ready to send · EXIF stripped
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStagedImage(null)}
+                    aria-label="Remove attached image"
+                    className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              )}
+
+              {/* Message input row with + Image attach & Ctrl+V paste */}
               <div className="flex items-center gap-1.5">
+                <input
+                  ref={chatImageInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  onChange={(e) => void handlePickChatImage(e)}
+                />
+                <button
+                  type="button"
+                  data-testid="group-attach-image-btn"
+                  disabled={Boolean(myMember?.muted) || sendingMsg}
+                  onClick={() => chatImageInputRef.current?.click()}
+                  title="Attach image (or paste with Ctrl+V)"
+                  aria-label="Attach image"
+                  className="btn-2030-glass flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                >
+                  <ImageIcon size={13} />
+                </button>
                 <input
                   ref={messageInputRef}
                   type="text"
                   disabled={Boolean(myMember?.muted)}
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
+                  onPaste={handleComposerPaste}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
@@ -2255,16 +2488,21 @@ export function GroupWorkspace({
                   placeholder={
                     myMember?.muted
                       ? 'You are muted in this group'
-                      : 'Message group or @mention an AI agent…'
+                      : 'Message group, paste image (Ctrl+V), or @agent…'
                   }
-                  className="flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+                  className="flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:outline-none"
                 />
                 <button
                   type="button"
-                  disabled={sendingMsg || !chatText.trim() || Boolean(myMember?.muted)}
+                  disabled={
+                    sendingMsg || (!chatText.trim() && !stagedImage) || Boolean(myMember?.muted)
+                  }
                   onClick={() => void handleSendMessage()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold text-slate-950 disabled:opacity-40"
-                  style={{ background: `linear-gradient(135deg, ${theme.accentHex}, ${theme.secondaryHex})` }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition disabled:opacity-40"
+                  style={{
+                    background: 'var(--send-btn-bg, #f1f5f9)',
+                    color: 'var(--send-btn-text, #0f172a)',
+                  }}
                 >
                   <Send size={11} />
                   <span>Send</span>
@@ -2987,6 +3225,34 @@ export function GroupWorkspace({
           </div>
         );
       })()}
+      {lightboxImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxImage(null)}
+        >
+          <div
+            className="relative flex max-h-[88vh] max-w-[90vw] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[var(--surface-popover)] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2 text-xs text-[var(--text-primary)]">
+              <span className="truncate font-semibold">{lightboxImage.name ?? 'Image'}</span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                aria-label="Close image preview"
+                className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.name ?? 'Full image preview'}
+              className="max-h-[78vh] max-w-[86vw] object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

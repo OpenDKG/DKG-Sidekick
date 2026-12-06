@@ -1269,6 +1269,15 @@ export const daemonApi = {
       },
     ),
 
+  toggleGroupMessageReaction: (groupId: string, messageId: string, emoji: string) =>
+    apiFetch<{ message: GroupMessage }>(
+      `/api/groups/${encodeURIComponent(groupId)}/messages/${encodeURIComponent(messageId)}/reactions`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ emoji }),
+      },
+    ),
+
   togglePinGroupMessage: (groupId: string, messageId: string) =>
     apiFetch<{ group: ChatGroup }>(
       `/api/groups/${encodeURIComponent(groupId)}/messages/${encodeURIComponent(messageId)}/pin`,

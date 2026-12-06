@@ -759,12 +759,29 @@ export const ReviewGroupJoinRequestSchema = z.object({
 });
 export type ReviewGroupJoinRequest = z.infer<typeof ReviewGroupJoinRequestSchema>;
 
-export const SendGroupMessageRequestSchema = z.object({
-  body: z.string().trim().min(1).max(16000),
-  replyToMessageId: z.string().min(1).optional(),
-  triggerAgents: z.boolean().optional(),
-});
+export const SendGroupMessageRequestSchema = z
+  .object({
+    body: z.string().trim().max(16000).default(''),
+    imageUrl: z
+      .string()
+      .max(480_000)
+      .refine((v) => /^data:image\/(webp|png|jpeg|gif);base64,/.test(v), {
+        message: 'imageUrl must be a base64 image data URL',
+      })
+      .optional(),
+    imageName: z.string().trim().max(120).optional(),
+    replyToMessageId: z.string().min(1).optional(),
+    triggerAgents: z.boolean().optional(),
+  })
+  .refine((v) => v.body.length > 0 || Boolean(v.imageUrl), {
+    message: 'Message must include text or an image',
+  });
 export type SendGroupMessageRequest = z.infer<typeof SendGroupMessageRequestSchema>;
+
+export const ToggleGroupReactionRequestSchema = z.object({
+  emoji: z.string().trim().min(1).max(16),
+});
+export type ToggleGroupReactionRequest = z.infer<typeof ToggleGroupReactionRequestSchema>;
 
 export const GroupHandoffRequestSchema = z.object({
   targetActorId: z.string().min(1),

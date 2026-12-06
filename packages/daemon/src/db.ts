@@ -811,6 +811,9 @@ export class DaemonStore {
         sender_display_name TEXT NOT NULL,
         sender_kind TEXT NOT NULL,
         body TEXT NOT NULL,
+        image_url TEXT,
+        image_name TEXT,
+        reactions_json TEXT,
         kind TEXT NOT NULL DEFAULT 'chat',
         reply_to_message_id TEXT,
         handoff_item_id TEXT,
@@ -982,6 +985,16 @@ export class DaemonStore {
     }
     if (!groupCols.some((c) => String(c.name) === 'avatar_url')) {
       this.db.exec(`ALTER TABLE chat_groups ADD COLUMN avatar_url TEXT;`);
+    }
+    const groupMsgCols = this.db.prepare(`PRAGMA table_info(group_messages)`).all() as RawRow[];
+    if (!groupMsgCols.some((c) => String(c.name) === 'image_url')) {
+      this.db.exec(`ALTER TABLE group_messages ADD COLUMN image_url TEXT;`);
+    }
+    if (!groupMsgCols.some((c) => String(c.name) === 'image_name')) {
+      this.db.exec(`ALTER TABLE group_messages ADD COLUMN image_name TEXT;`);
+    }
+    if (!groupMsgCols.some((c) => String(c.name) === 'reactions_json')) {
+      this.db.exec(`ALTER TABLE group_messages ADD COLUMN reactions_json TEXT;`);
     }
 
     this.db.exec(`
@@ -2522,6 +2535,17 @@ export class DaemonStore {
   }
 
   private mapGroupMessageRow(row: RawRow): GroupMessage {
+    let reactions: Record<string, string[]> | undefined;
+    if (typeof row.reactions_json === 'string' && row.reactions_json) {
+      try {
+        const parsed = JSON.parse(row.reactions_json) as Record<string, string[]>;
+        if (parsed && typeof parsed === 'object') {
+          reactions = parsed;
+        }
+      } catch {
+        // Ignore malformed reactions JSON
+      }
+    }
     return GroupMessageSchema.parse({
       id: String(row.id),
       groupId: String(row.group_id),
@@ -2530,6 +2554,9 @@ export class DaemonStore {
       senderDisplayName: String(row.sender_display_name),
       senderKind: String(row.sender_kind) === 'agent' ? 'agent' : 'human',
       body: String(row.body),
+      ...(typeof row.image_url === 'string' && row.image_url ? { imageUrl: row.image_url } : {}),
+      ...(typeof row.image_name === 'string' && row.image_name ? { imageName: row.image_name } : {}),
+      ...(reactions && Object.keys(reactions).length > 0 ? { reactions } : {}),
       kind: (row.kind ? String(row.kind) : 'chat') as GroupMessageKind,
       ...(row.reply_to_message_id ? { replyToMessageId: String(row.reply_to_message_id) } : {}),
       ...(row.handoff_item_id ? { handoffItemId: String(row.handoff_item_id) } : {}),
@@ -3395,6 +3422,8 @@ export class DaemonStore {
       senderDisplayName: string;
       senderKind: ActorKind;
       body: string;
+      imageUrl?: string;
+      imageName?: string;
       kind?: GroupMessageKind;
       replyToMessageId?: string;
       handoffItemId?: string;
@@ -3417,8 +3446,8 @@ export class DaemonStore {
     this.db
       .prepare(
         `INSERT INTO group_messages
-         (id, group_id, sender_actor_id, sender_handle, sender_display_name, sender_kind, body, kind, reply_to_message_id, handoff_item_id, pinned, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+         (id, group_id, sender_actor_id, sender_handle, sender_display_name, sender_kind, body, image_url, image_name, kind, reply_to_message_id, handoff_item_id, pinned, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
       )
       .run(
         id,
@@ -3428,6 +3457,8 @@ export class DaemonStore {
         input.senderDisplayName,
         input.senderKind,
         input.body,
+        input.imageUrl ?? null,
+        input.imageName ?? null,
         kind,
         input.replyToMessageId ?? null,
         input.handoffItemId ?? null,
@@ -3436,6 +3467,51 @@ export class DaemonStore {
     this.db.prepare(`UPDATE chat_groups SET updated_at = ? WHERE id = ?`).run(now, groupId);
     const row = this.db.prepare(`SELECT * FROM group_messages WHERE id = ?`).get(id) as RawRow;
     return this.mapGroupMessageRow(row);
+  }
+
+  public toggleGroupMessageReaction(
+    groupId: string,
+    messageId: string,
+    actorId: string,
+    emoji: string,
+  ): GroupMessage {
+    const group = this.getGroupById(groupId);
+    if (!group) throw this.groupErr(404, 'GROUP_NOT_FOUND', `Group ${groupId} not found`);
+    const member = group.members.find((m) => m.actorId === actorId);
+    if (!member) {
+      throw this.groupErr(403, 'GROUP_FORBIDDEN', 'Only group members can react to messages');
+    }
+    const row = this.db
+      .prepare(`SELECT * FROM group_messages WHERE id = ? AND group_id = ?`)
+      .get(messageId, groupId) as RawRow | undefined;
+    if (!row) throw this.groupErr(404, 'GROUP_MSG_NOT_FOUND', `Message ${messageId} not found`);
+
+    let reactions: Record<string, string[]> = {};
+    if (typeof row.reactions_json === 'string' && row.reactions_json) {
+      try {
+        const parsed = JSON.parse(row.reactions_json) as Record<string, string[]>;
+        if (parsed && typeof parsed === 'object') reactions = parsed;
+      } catch {
+        reactions = {};
+      }
+    }
+    const existing = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+    const nextList = existing.includes(actorId)
+      ? existing.filter((id) => id !== actorId)
+      : [...existing, actorId];
+    if (nextList.length === 0) {
+      delete reactions[emoji];
+    } else {
+      reactions[emoji] = nextList;
+    }
+    const json = Object.keys(reactions).length > 0 ? JSON.stringify(reactions) : null;
+    this.db
+      .prepare(`UPDATE group_messages SET reactions_json = ? WHERE id = ? AND group_id = ?`)
+      .run(json, messageId, groupId);
+    const updated = this.db
+      .prepare(`SELECT * FROM group_messages WHERE id = ?`)
+      .get(messageId) as RawRow;
+    return this.mapGroupMessageRow(updated);
   }
 
   public togglePinGroupMessage(

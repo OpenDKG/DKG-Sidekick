@@ -275,13 +275,15 @@ export function SidekickSidebarMorphIcon({
   );
 }
 
-/** Distinct animated 5-Theme Icon: Sun (Warm Paper), Faceted Stone (Mineral Marble), Machined Ingot (Brushed Platinum), Grainy Carbon (Matte Carbon), Crescent+Star (Midnight). */
+/** Distinct animated 7-Theme Icon: Warm Paper, Mineral Marble, Brushed Platinum, Fluid Glass, Quiet Obsidian, Smoked Titanium, Warm Espresso. */
 export function SidekickThemeIcon({
   theme,
   color = 'currentColor',
   size = 15,
   hovered,
-}: SidekickIconProps & { theme: 'daylight' | 'stone' | 'platinum' | 'matte' | 'midnight' }) {
+}: SidekickIconProps & {
+  theme: 'daylight' | 'stone' | 'platinum' | 'midnight' | 'obsidian' | 'titanium' | 'matte';
+}) {
   if (theme === 'daylight') {
     return (
       <motion.svg width={size} height={size} viewBox="0 0 24 24" fill="none" animate={hovered ? { rotate: 45, scale: 1.14 } : { rotate: 0, scale: 1 }} transition={SPRING}>
@@ -336,6 +338,22 @@ export function SidekickThemeIcon({
           strokeLinecap="round"
         />
         <circle cx="17.2" cy="9.4" r="1" fill="#38bdf8" />
+      </motion.svg>
+    );
+  }
+  if (theme === 'obsidian') {
+    return (
+      <motion.svg width={size} height={size} viewBox="0 0 24 24" fill="none" animate={hovered ? { scale: 1.14 } : { scale: 1 }} transition={SPRING}>
+        <circle cx="12" cy="12" r="8" fill="#0d0f14" stroke={color} strokeWidth="1.75" />
+        <path d="M12 4A8 8 0 0 1 12 20Z" fill={color} fillOpacity="0.82" />
+      </motion.svg>
+    );
+  }
+  if (theme === 'titanium') {
+    return (
+      <motion.svg width={size} height={size} viewBox="0 0 24 24" fill="none" animate={hovered ? { scale: 1.14, rotate: 6 } : { scale: 1, rotate: 0 }} transition={SPRING}>
+        <rect x="4" y="5.5" width="16" height="13" rx="3.2" fill="#252b35" stroke={color} strokeWidth="1.75" />
+        <path d="M7 10H17M7 14H14.5" stroke={color} strokeOpacity="0.8" strokeWidth="1.5" strokeLinecap="round" />
       </motion.svg>
     );
   }

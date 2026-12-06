@@ -74,9 +74,12 @@ export function ModeBar({
             className={cn(
               'relative flex cursor-pointer flex-col items-center justify-center gap-1 py-1.5 px-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
               active
-                ? 'text-white'
-                : 'text-slate-300 hover:text-white',
+                ? isLightSurface
+                  ? 'text-[var(--text-primary)]'
+                  : ''
+                : 'text-slate-400 hover:text-slate-100',
             )}
+            style={active && !isLightSurface ? { color: 'var(--tab-active-text, #f8fafc)' } : undefined}
             title={`${theme.label} — ${theme.description}`}
           >
             {active && (
@@ -94,9 +97,15 @@ export function ModeBar({
                 className="absolute inset-0"
                 style={{
                   ...shapeStyle,
-                  background: `linear-gradient(160deg, ${theme.accentHex}2e, var(--surface-card-hover) 88%)`,
-                  border: `1px solid ${theme.accentHex}70`,
-                  boxShadow: `var(--specular-top), 0 4px 16px -4px ${theme.glowRgba}`,
+                  background: isLightSurface
+                    ? `linear-gradient(160deg, ${theme.accentHex}2e, var(--surface-card-hover) 88%)`
+                    : 'var(--tab-active-bg, rgba(255,255,255,0.14))',
+                  border: isLightSurface
+                    ? `1px solid ${theme.accentHex}70`
+                    : '1px solid var(--tab-active-border, rgba(255,255,255,0.26))',
+                  boxShadow: isLightSurface
+                    ? `var(--specular-top), 0 4px 16px -4px ${theme.glowRgba}`
+                    : 'var(--tab-active-shadow, var(--specular-top))',
                 }}
               />
             )}
@@ -106,15 +115,33 @@ export function ModeBar({
                 active={active}
                 hovered={hovered}
                 running={running}
-                color={active || hovered || running ? theme.accentHex : 'currentColor'}
+                color={
+                  isLightSurface
+                    ? active || hovered || running
+                      ? theme.accentHex
+                      : 'currentColor'
+                    : active
+                      ? 'var(--tab-active-text, #f8fafc)'
+                      : hovered || running
+                        ? theme.accentHex
+                        : 'currentColor'
+                }
                 size={16}
               />
               {count > 0 && (
                 <span
                   className="font-mono-axiom absolute -top-1.5 -right-3 rounded-full px-1 text-[8px] font-bold leading-3.5"
                   style={{
-                    backgroundColor: active ? theme.accentHex : 'rgba(255,255,255,0.09)',
-                    color: active ? '#090d16' : '#cbd5e1',
+                    backgroundColor: active
+                      ? isLightSurface
+                        ? theme.accentHex
+                        : 'var(--tab-active-text, #f8fafc)'
+                      : 'rgba(255,255,255,0.09)',
+                    color: active
+                      ? isLightSurface
+                        ? '#090d16'
+                        : 'var(--surface-popover, #0b0d12)'
+                      : '#cbd5e1',
                   }}
                 >
                   {count > 99 ? '99' : count}

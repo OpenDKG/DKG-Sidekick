@@ -696,4 +696,71 @@ describe('ModeBar placement & GroupWorkspace interactions', () => {
       process.off('unhandledRejection', onRejection);
     }
   });
+
+  it('renders inline image attachments, attach-image control, and toggles emoji reactions', async () => {
+    const imgMsg: GroupMessage = {
+      ...sampleMessages[0]!,
+      id: 'gmsg_img',
+      body: 'Check this architecture sketch',
+      imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      imageName: 'sketch.png',
+      reactions: { '👍': [bobContact.actorId] },
+    };
+    vi.spyOn(daemonApi, 'getGroup').mockResolvedValue({
+      group: sampleGroup,
+      messages: [imgMsg],
+      joinRequests: [],
+      discussionRunning: false,
+    });
+    const reactSpy = vi.spyOn(daemonApi, 'toggleGroupMessageReaction').mockResolvedValue({
+      message: {
+        ...imgMsg,
+        reactions: { '👍': [bobContact.actorId, self.actorId] },
+      },
+    });
+
+    await act(async () => {
+      view = render(
+        <GroupWorkspace
+          groups={[sampleGroup]}
+          selfIdentity={self}
+          contacts={[bobContact, agentBot]}
+          localAgents={[agentBot]}
+          runs={[]}
+          discussionByGroup={{}}
+          onGroupsChanged={() => {}}
+        />,
+      );
+    });
+
+    // Attach image button is present in the composer
+    const attachBtn = view!.container.querySelector<HTMLButtonElement>(
+      '[data-testid="group-attach-image-btn"]',
+    );
+    expect(attachBtn).toBeTruthy();
+
+    // Collapsed row shows Image badge and existing reaction count pill
+    expect(view!.container.textContent).toContain('Image');
+    expect(view!.container.textContent).toContain('👍');
+
+    // Expand message to inspect inline thumbnail and toggle reaction
+    const msgTab = view!.container.querySelector<HTMLButtonElement>(
+      '[data-testid="group-msg-tab-gmsg_img"]',
+    );
+    await act(async () => {
+      msgTab!.click();
+    });
+    const imgEl = view!.container.querySelector<HTMLImageElement>('img[alt="sketch.png"]');
+    expect(imgEl).toBeTruthy();
+
+    const thumbUpBtn = Array.from(view!.container.querySelectorAll('button')).find((b) =>
+      b.getAttribute('title')?.includes('React with 👍'),
+    );
+    expect(thumbUpBtn).toBeTruthy();
+    await act(async () => {
+      thumbUpBtn!.click();
+    });
+    expect(reactSpy).toHaveBeenCalledWith('grp_1', 'gmsg_img', '👍');
+    expect(view!.container.textContent).toContain('2');
+  });
 });
