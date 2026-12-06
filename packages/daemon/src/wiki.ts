@@ -636,8 +636,8 @@ export class DkgWikiBridge {
     try {
       const child =
         found.kind === 'binary'
-          ? spawn(found.path, [], { cwd: found.cwd, detached: true, stdio: 'ignore' })
-          : spawn(process.execPath, [found.path], { cwd: found.cwd, detached: true, stdio: 'ignore' });
+          ? spawn(found.path, [], { cwd: found.cwd, detached: true, stdio: 'ignore', windowsHide: true })
+          : spawn(process.execPath, [found.path], { cwd: found.cwd, detached: true, stdio: 'ignore', windowsHide: true });
       child.unref();
     } catch (err) {
       return {
@@ -721,7 +721,7 @@ export class DkgWikiBridge {
       fs.writeFileSync(dest, buf);
 
       if (process.platform === 'win32') {
-        spawn('cmd', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore' }).unref();
+        spawn('cmd', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
       } else if (process.platform === 'darwin') {
         spawn('open', [dest], { detached: true, stdio: 'ignore' }).unref();
       } else {

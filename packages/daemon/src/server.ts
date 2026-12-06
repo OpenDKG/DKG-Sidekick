@@ -785,9 +785,11 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
     guard,
     bridge: dkg,
     getGuardMode: () => store.getRuntimeSettings(config).guardMode,
-    // #219: restart the managed node (when enabled + installed, or force-enabled on manual repair) before re-probing DKG.
-    onRepairManagedNode: async (opts) =>
-      Boolean(await managedDkgNode.repair({ forceEnable: Boolean(opts?.manual) })),
+    // #219: restart the managed node ONLY when explicitly in local-node mode (never in cloud-relay).
+    onRepairManagedNode: async (opts) => {
+      if (resolveDkgTransportMode() !== 'local-node') return false;
+      return Boolean(await managedDkgNode.repair({ forceEnable: Boolean(opts?.manual) }));
+    },
     onHealthChanged: (snapshot) => {
       if (resolveDkgTransportMode() === 'cloud-relay') {
         const live = relayAdapter.getLastHealth();
@@ -3970,8 +3972,8 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
             );
           });
         }
+        healthSupervisor.start();
       }
-      healthSupervisor.start();
     }
 
     const addr = server.address();
