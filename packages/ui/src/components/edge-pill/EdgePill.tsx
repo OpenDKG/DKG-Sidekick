@@ -4,7 +4,8 @@ import { motion } from 'motion/react';
 import { Camera, Crop, Monitor, Pause, Play, Square, X } from 'lucide-react';
 import type { BotMood, UiCustomization, WorkspaceMode } from '@dkg-mini/shared';
 import { isTauriRuntime, setTauriPillSize, snapTauriAfterDrag, startTauriWindowDrag, type DockSide } from '../../lib/tauri';
-import { getIconShapeStyle, resolveModeTheme, SPRING_COZY } from '../../lib/theme';
+import { getIconShapeStyle, SPRING_COZY } from '../../lib/theme';
+import { useResolvedModeTheme } from '../../lib/customizationContext';
 import { cn } from '../../lib/cn';
 import { formatRecTime, type CapturePillMode } from '../capture/CaptureControls';
 import { PocketBot } from '../mascot/PocketBot';
@@ -77,7 +78,7 @@ export function EdgePill({
   const prevCaptureModeRef = useRef<CapturePillMode>(capturePillMode);
   const suppressHoverUntilRef = useRef<number>(0);
 
-  const modeTheme = resolveModeTheme(mode, customization);
+  const modeTheme = useResolvedModeTheme(mode, customization);
   const effectiveMood: BotMood = hovered && mood === 'idle' ? 'peeking' : mood;
   const isRight = dockSide === 'right';
   const isMicro = displayMode === 'micro';
@@ -239,12 +240,11 @@ export function EdgePill({
         whileHover={{ scale: 1.09 }}
         whileTap={{ scale: 0.94 }}
         transition={SPRING_COZY}
-        className="select-none-chrome group relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center overflow-visible cozy-morph focus:outline-none"
+        className="glass-2030-panel select-none-chrome group relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center overflow-visible cozy-morph focus:outline-none"
         style={{
           ...shapeStyle,
-          background: `radial-gradient(circle at 32% 28%, ${modeTheme.accentHex}30, #111216 74%)`,
           border: `1.5px solid ${modeTheme.accentHex}b5`,
-          boxShadow: `0 8px 22px -4px rgba(0,0,0,0.75), 0 0 18px ${modeTheme.glowRgba}, inset 0 1px 0 rgba(255,255,255,0.12)`,
+          boxShadow: `var(--panel-shadow), 0 0 18px ${modeTheme.glowRgba}`,
         }}
       >
         {hasRunningHandoff && (
@@ -330,13 +330,13 @@ export function EdgePill({
         exit={{ opacity: 0, x: isRight ? 18 : -18, scale: 0.92 }}
         transition={SPRING_COZY}
         className={cn(
-          'select-none-chrome relative flex h-[144px] w-[132px] cursor-grab flex-col items-center justify-between p-2.5 text-slate-100 active:cursor-grabbing',
+          'glass-2030-panel select-none-chrome relative flex h-[144px] w-[132px] cursor-grab flex-col items-center justify-between p-2.5 active:cursor-grabbing',
           isRight ? 'rounded-l-[22px] rounded-r-[12px]' : 'rounded-r-[22px] rounded-l-[12px]',
         )}
         style={{
-          background: 'linear-gradient(165deg, #1a1218, #111216)',
-          border: '1.5px solid rgba(251, 113, 133, 0.78)',
-          boxShadow: '0 14px 32px -6px rgba(0,0,0,0.8), 0 0 22px -4px rgba(251,113,133,0.4)',
+          color: 'var(--text-primary)',
+          border: '1.5px solid rgba(225, 29, 72, 0.72)',
+          boxShadow: 'var(--panel-shadow), 0 0 22px -4px rgba(225, 29, 72, 0.35)',
         }}
       >
         <div className="flex w-full items-center justify-between gap-1">
@@ -399,13 +399,13 @@ export function EdgePill({
         exit={{ opacity: 0, x: isRight ? 18 : -18, scale: 0.92 }}
         transition={SPRING_COZY}
         className={cn(
-          'select-none-chrome relative flex h-[138px] w-[112px] flex-col items-center justify-between p-2 text-slate-100',
+          'glass-2030-panel select-none-chrome relative flex h-[138px] w-[112px] flex-col items-center justify-between p-2',
           isRight ? 'rounded-l-[22px] rounded-r-[12px]' : 'rounded-r-[22px] rounded-l-[12px]',
         )}
         style={{
-          background: `linear-gradient(165deg, #17181f, #111216), ${modeTheme.softTintRgba}`,
+          color: 'var(--text-primary)',
           border: `1.5px solid ${modeTheme.accentHex}90`,
-          boxShadow: `0 14px 32px -6px rgba(0,0,0,0.8), 0 0 22px -4px ${modeTheme.glowRgba}`,
+          boxShadow: `var(--panel-shadow), 0 0 22px -4px ${modeTheme.glowRgba}`,
         }}
       >
         <div className="flex w-full items-center justify-between">
@@ -488,13 +488,13 @@ export function EdgePill({
       whileTap={{ scale: 0.96 }}
       transition={SPRING_COZY}
       className={cn(
-        'select-none-chrome group relative flex h-[108px] w-[48px] cursor-pointer flex-col items-center justify-between overflow-visible py-2.5 text-slate-100 cozy-morph focus:outline-none',
+        'glass-2030-panel select-none-chrome group relative flex h-[108px] w-[48px] cursor-pointer flex-col items-center justify-between overflow-visible py-2.5 cozy-morph focus:outline-none',
         isRight ? 'rounded-l-[22px] rounded-r-[12px]' : 'rounded-r-[22px] rounded-l-[12px]',
       )}
       style={{
-        background: `linear-gradient(165deg, #17181f, #111216), ${modeTheme.softTintRgba}`,
+        color: 'var(--text-primary)',
         border: `1px solid ${modeTheme.accentHex}75`,
-        boxShadow: `0 14px 30px -6px rgba(0,0,0,0.75), 0 0 22px -4px ${modeTheme.glowRgba}, inset 0 1px 0 rgba(255,255,255,0.07)`,
+        boxShadow: `var(--panel-shadow), 0 0 20px -4px ${modeTheme.glowRgba}`,
       }}
     >
       {hasRunningHandoff && (

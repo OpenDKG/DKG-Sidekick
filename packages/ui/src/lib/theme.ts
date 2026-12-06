@@ -146,7 +146,11 @@ function darkenHex(hex: string, factor = 0.82): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
-export type SidekickSurfaceTheme = 'daylight' | 'stone' | 'platinum' | 'midnight';
+export type SidekickSurfaceTheme = 'daylight' | 'stone' | 'platinum' | 'matte' | 'midnight';
+
+export function isLightSurfaceTheme(theme: SidekickSurfaceTheme): boolean {
+  return theme === 'daylight' || theme === 'stone' || theme === 'platinum';
+}
 
 /**
  * Rich jewel-tone counterparts of MODE_THEMES for light surfaces (Warm Paper, Mineral Marble,
@@ -169,7 +173,7 @@ const LIGHT_SURFACE_MODE_ACCENTS: Record<
 function isLightThemeActive(): boolean {
   if (typeof document === 'undefined') return false;
   const t = document.documentElement.dataset.sidekickTheme;
-  return Boolean(t && t !== 'midnight');
+  return t === 'daylight' || t === 'stone' || t === 'platinum';
 }
 
 function relativeLuminance(rgb: { r: number; g: number; b: number }): number {

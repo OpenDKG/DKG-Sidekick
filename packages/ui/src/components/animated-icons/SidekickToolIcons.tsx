@@ -275,13 +275,13 @@ export function SidekickSidebarMorphIcon({
   );
 }
 
-/** Distinct animated 4-Theme Icon: Sun (Warm Paper), Faceted Stone (Mineral Marble), Machined Ingot (Brushed Platinum), Crescent+Star (Midnight). */
+/** Distinct animated 5-Theme Icon: Sun (Warm Paper), Faceted Stone (Mineral Marble), Machined Ingot (Brushed Platinum), Grainy Carbon (Matte Carbon), Crescent+Star (Midnight). */
 export function SidekickThemeIcon({
   theme,
   color = 'currentColor',
   size = 15,
   hovered,
-}: SidekickIconProps & { theme: 'daylight' | 'stone' | 'platinum' | 'midnight' }) {
+}: SidekickIconProps & { theme: 'daylight' | 'stone' | 'platinum' | 'matte' | 'midnight' }) {
   if (theme === 'daylight') {
     return (
       <motion.svg width={size} height={size} viewBox="0 0 24 24" fill="none" animate={hovered ? { rotate: 45, scale: 1.14 } : { rotate: 0, scale: 1 }} transition={SPRING}>
@@ -336,6 +336,19 @@ export function SidekickThemeIcon({
           strokeLinecap="round"
         />
         <circle cx="17.2" cy="9.4" r="1" fill="#38bdf8" />
+      </motion.svg>
+    );
+  }
+  if (theme === 'matte') {
+    return (
+      <motion.svg width={size} height={size} viewBox="0 0 24 24" fill="none" animate={hovered ? { scale: 1.14 } : { scale: 1 }} transition={SPRING}>
+        {/* Matte carbon textured square with tactile grain stipples */}
+        <rect x="4" y="4" width="16" height="16" rx="4" fill="#18191c" fillOpacity="0.65" stroke={color} strokeWidth="1.75" />
+        <circle cx="9" cy="9.2" r="1.15" fill={color} fillOpacity="0.9" />
+        <circle cx="15" cy="9.2" r="1.15" fill={color} fillOpacity="0.55" />
+        <circle cx="12" cy="12.2" r="1.15" fill={color} fillOpacity="0.75" />
+        <circle cx="9" cy="15.2" r="1.15" fill={color} fillOpacity="0.55" />
+        <circle cx="15" cy="15.2" r="1.15" fill={color} fillOpacity="0.9" />
       </motion.svg>
     );
   }

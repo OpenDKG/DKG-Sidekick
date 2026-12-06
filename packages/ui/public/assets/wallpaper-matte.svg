@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Deep anodized volcanic basalt / matte carbon base -->
+    <linearGradient id="matte-base" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#222428" />
+      <stop offset="38%" stop-color="#191b1e" />
+      <stop offset="72%" stop-color="#131417" />
+      <stop offset="100%" stop-color="#0d0e10" />
+    </linearGradient>
+
+    <!-- Soft diffused studio matte key light (no glossy glare) -->
+    <radialGradient id="matte-key" cx="24%" cy="18%" r="58%">
+      <stop offset="0%" stop-color="#3a3d44" stop-opacity="0.62" />
+      <stop offset="54%" stop-color="#24262b" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#141518" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle warm obsidian mineral undertone -->
+    <radialGradient id="matte-warm" cx="78%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#35322e" stop-opacity="0.42" />
+      <stop offset="60%" stop-color="#201f1d" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#121316" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Deep corner matte shadow -->
+    <radialGradient id="matte-shadow" cx="76%" cy="84%" r="58%">
+      <stop offset="0%" stop-color="#060708" stop-opacity="0.82" />
+      <stop offset="60%" stop-color="#0d0e11" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#15171a" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Matte architectural monolith folds -->
+    <linearGradient id="matte-fold-1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34373e" stop-opacity="0.32" />
+      <stop offset="50%" stop-color="#1c1e22" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0.44" />
+    </linearGradient>
+
+    <linearGradient id="matte-fold-2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2e3137" stop-opacity="0.26" />
+      <stop offset="55%" stop-color="#17181b" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#08090b" stop-opacity="0.46" />
+    </linearGradient>
+
+    <!-- Rich bead-blasted tactile matte carbon grain -->
+    <filter id="matte-grain-fine" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.88" numOctaves="4" seed="23" stitchTiles="stitch" result="n" />
+      <feColorMatrix type="saturate" values="0" in="n" result="g" />
+      <feComponentTransfer in="g">
+        <feFuncA type="linear" slope="0.24" />
+      </feComponentTransfer>
+    </filter>
+
+    <!-- Subtle volcanic basalt mineral micro-mottling -->
+    <filter id="matte-cloud" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="3" seed="9" stitchTiles="stitch" result="c" />
+      <feColorMatrix type="saturate" values="0" in="c" result="cg" />
+      <feComponentTransfer in="cg">
+        <feFuncA type="linear" slope="0.12" />
+      </feComponentTransfer>
+    </filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#matte-base)" />
+  <rect width="1920" height="1080" fill="url(#matte-key)" />
+  <rect width="1920" height="1080" fill="url(#matte-warm)" />
+  <rect width="1920" height="1080" fill="url(#matte-shadow)" />
+
+  <!-- Subtle architectural basalt planes -->
+  <path d="M-80 390 L 1980 140 L 1980 1120 L -80 1120 Z" fill="url(#matte-fold-1)" />
+  <path d="M-80 760 L 1980 520 L 1980 1120 L -80 1120 Z" fill="url(#matte-fold-2)" />
+  <line x1="-60" y1="390" x2="1960" y2="140" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1.2" />
+  <line x1="-60" y1="760" x2="1960" y2="520" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1" />
+
+  <!-- Tactile matte grain layers -->
+  <rect width="1920" height="1080" filter="url(#matte-cloud)" style="mix-blend-mode: soft-light;" />
+  <rect width="1920" height="1080" filter="url(#matte-grain-fine)" style="mix-blend-mode: overlay;" />
+  <rect width="1920" height="1080" filter="url(#matte-grain-fine)" opacity="0.45" style="mix-blend-mode: screen;" />
+</svg>

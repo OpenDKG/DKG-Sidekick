@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type { UiCustomization, WorkspaceMode } from '@dkg-mini/shared';
 import {
   DEFAULT_UI_CUSTOMIZATION,
+  isLightSurfaceTheme,
   resolveModeTheme,
   type SidekickSurfaceTheme,
 } from './theme';
@@ -16,5 +17,5 @@ export function useResolvedModeTheme(
 ): ReturnType<typeof resolveModeTheme> {
   const ctxCustomization = useContext(UiCustomizationContext);
   const surfaceTheme = useContext(UiThemeContext);
-  return resolveModeTheme(mode, override ?? ctxCustomization, surfaceTheme !== 'midnight');
+  return resolveModeTheme(mode, override ?? ctxCustomization, isLightSurfaceTheme(surfaceTheme));
 }

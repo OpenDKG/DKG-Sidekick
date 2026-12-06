@@ -2,7 +2,7 @@
 import { useContext, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { WORKSPACE_MODES, type UiCustomization, type WorkspaceMode } from '@dkg-mini/shared';
-import { getIconShapeStyle, resolveModeTheme, SPRING_TAB } from '../../lib/theme';
+import { getIconShapeStyle, isLightSurfaceTheme, resolveModeTheme, SPRING_TAB } from '../../lib/theme';
 import { UiThemeContext } from '../../lib/customizationContext';
 import { playClickTick } from '../../lib/sound';
 import { cn } from '../../lib/cn';
@@ -27,7 +27,7 @@ export function ModeBar({
 }: ModeBarProps) {
   const [hoveredMode, setHoveredMode] = useState<WorkspaceMode | null>(null);
   const surfaceTheme = useContext(UiThemeContext);
-  const isLightSurface = surfaceTheme !== 'midnight';
+  const isLightSurface = isLightSurfaceTheme(surfaceTheme);
   const shapeStyle = getIconShapeStyle(customization.iconShape);
   // <MotionConfig> does not stop shared-layout travel, so drop the shared id: the highlight
   // then fades in on the chosen tab instead of sliding to it.

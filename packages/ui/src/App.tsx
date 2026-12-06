@@ -353,12 +353,18 @@ export function App() {
   const [visibility, setVisibility] = useState<Visibility>('private');
 
   const [identityOpen, setIdentityOpen] = useState(false);
-  const [uiTheme, setUiTheme] = useState<'daylight' | 'stone' | 'platinum' | 'midnight'>(() => {
+  const [uiTheme, setUiTheme] = useState<'daylight' | 'stone' | 'platinum' | 'matte' | 'midnight'>(() => {
     try {
       const saved =
         localStorage.getItem('dkg-sidekick-theme') ??
         localStorage.getItem('dkg-sidekick-ui-theme');
-      if (saved === 'midnight' || saved === 'stone' || saved === 'platinum' || saved === 'daylight') {
+      if (
+        saved === 'midnight' ||
+        saved === 'matte' ||
+        saved === 'stone' ||
+        saved === 'platinum' ||
+        saved === 'daylight'
+      ) {
         return saved;
       }
       if (saved === 'paper') return 'daylight';
@@ -382,8 +388,10 @@ export function App() {
         : cur === 'stone'
           ? 'platinum'
           : cur === 'platinum'
-            ? 'midnight'
-            : 'daylight',
+            ? 'matte'
+            : cur === 'matte'
+              ? 'midnight'
+              : 'daylight',
     );
   }, []);
   const [recoveryBackupOpen, setRecoveryBackupOpen] = useState(false);
@@ -1551,7 +1559,7 @@ export function App() {
     [runs],
   );
 
-  const isLightSurface = uiTheme !== 'midnight';
+  const isLightSurface = uiTheme === 'daylight' || uiTheme === 'stone' || uiTheme === 'platinum';
   const modeTheme = useMemo(
     () => resolveModeTheme(activeMode, customization, isLightSurface),
     [activeMode, customization, isLightSurface],
@@ -3177,7 +3185,7 @@ export function App() {
     <div
       className={cn(
         'relative h-full w-full overflow-hidden',
-        uiTheme === 'midnight' ? 'theme-dark' : '',
+        uiTheme === 'midnight' || uiTheme === 'matte' ? 'theme-dark' : '',
       )}
       style={modeCssVars as React.CSSProperties}
       onContextMenu={handleContextMenu}
@@ -3574,8 +3582,10 @@ export function App() {
                           : uiTheme === 'stone'
                             ? 'Theme: Mineral Marble (click for Brushed Platinum)'
                             : uiTheme === 'platinum'
-                              ? 'Theme: Brushed Platinum (click for Midnight Glass)'
-                              : 'Theme: Midnight Glass (click for Warm Paper Light)'
+                              ? 'Theme: Brushed Platinum (click for Matte Carbon)'
+                              : uiTheme === 'matte'
+                                ? 'Theme: Matte Carbon (click for Midnight Glass)'
+                                : 'Theme: Midnight Glass (click for Warm Paper Light)'
                       }
                       title={
                         uiTheme === 'daylight'
@@ -3583,8 +3593,10 @@ export function App() {
                           : uiTheme === 'stone'
                             ? 'Theme: Mineral Marble → Brushed Platinum'
                             : uiTheme === 'platinum'
-                              ? 'Theme: Brushed Platinum → Midnight Glass'
-                              : 'Theme: Midnight Glass → Warm Paper'
+                              ? 'Theme: Brushed Platinum → Matte Carbon'
+                              : uiTheme === 'matte'
+                                ? 'Theme: Matte Carbon → Midnight Glass'
+                                : 'Theme: Midnight Glass → Warm Paper'
                       }
                       onClick={() => {
                         playClickTick();
