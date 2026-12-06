@@ -7,8 +7,10 @@ import {
   useState,
   type ChangeEvent,
   type ClipboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -22,12 +24,16 @@ import {
   Copy,
   CornerDownRight,
   Crown,
+  Download,
+  FileText,
+  Film,
   Flag,
   Image as ImageIcon,
   Loader2,
   Maximize2,
   MessageSquareText,
   Minimize2,
+  Paperclip,
   Pin,
   PinOff,
   Play,
@@ -68,6 +74,33 @@ import { cn } from '../../lib/cn';
 const LONG_MSG_CHAR_LIMIT = 420;
 const LONG_MSG_LINE_LIMIT = 8;
 const QUICK_REACTIONS = ['👍', '🔥', '❤️', '👀', '✅'] as const;
+const MAX_CHAT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function formatBytesShort(bytes?: number): string {
+  if (!bytes || !Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function triggerFileSaveAs(url: string, filename: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || 'attachment';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+}
 
 /** Resize and re-encode a chat photo on canvas (max 1024px, strips EXIF metadata). */
 function compressChatImageToDataUrl(file: File): Promise<{ dataUrl: string; name: string }> {
@@ -148,70 +181,38 @@ interface ParticipantAccent {
   handleClass: string;
 }
 
-const AGENT_ACCENTS: ParticipantAccent[] = [
-  {
-    borderClass: 'border-l-violet-400/80',
-    badgeClass: 'bg-violet-400/20 text-violet-200',
-    handleClass: 'text-violet-200',
-  },
-  {
-    borderClass: 'border-l-teal-400/80',
-    badgeClass: 'bg-teal-400/20 text-teal-200',
-    handleClass: 'text-teal-200',
-  },
-  {
-    borderClass: 'border-l-cyan-400/80',
-    badgeClass: 'bg-cyan-400/20 text-cyan-200',
-    handleClass: 'text-cyan-200',
-  },
-  {
-    borderClass: 'border-l-emerald-400/80',
-    badgeClass: 'bg-emerald-400/20 text-emerald-200',
-    handleClass: 'text-emerald-200',
-  },
-  {
-    borderClass: 'border-l-fuchsia-400/80',
-    badgeClass: 'bg-fuchsia-400/20 text-fuchsia-200',
-    handleClass: 'text-fuchsia-200',
-  },
-  {
-    borderClass: 'border-l-rose-400/80',
-    badgeClass: 'bg-rose-400/20 text-rose-200',
-    handleClass: 'text-rose-200',
-  },
-];
-
 function getParticipantAccent(
-  handle: string,
+  _handle: string,
   kind: 'human' | 'agent',
   role?: GroupMember['role'],
 ): ParticipantAccent {
+  // Visual hierarchy (most prominent → least prominent):
+  // 1. Owner (rich violet) → 2. Admin (sky) → 3. Human member (calm slate) → 4. AI Agent (quiet zinc)
   if (role === 'owner') {
     return {
-      borderClass: 'border-l-amber-400/80',
-      badgeClass: 'bg-amber-400/20 text-amber-200',
-      handleClass: 'text-amber-200',
+      borderClass: 'border-l-violet-400',
+      badgeClass: 'bg-violet-500/25 text-violet-200 border border-violet-400/40',
+      handleClass: 'text-violet-300 font-extrabold',
     };
   }
   if (role === 'admin') {
     return {
-      borderClass: 'border-l-sky-400/80',
-      badgeClass: 'bg-sky-400/20 text-sky-200',
-      handleClass: 'text-sky-200',
+      borderClass: 'border-l-sky-400/75',
+      badgeClass: 'bg-sky-500/18 text-sky-200 border border-sky-400/30',
+      handleClass: 'text-sky-300 font-bold',
     };
   }
   if (kind === 'agent') {
-    let hash = 0;
-    const clean = handle.toLowerCase();
-    for (let i = 0; i < clean.length; i += 1) {
-      hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
-    }
-    return AGENT_ACCENTS[hash % AGENT_ACCENTS.length]!;
+    return {
+      borderClass: 'border-l-zinc-500/45',
+      badgeClass: 'bg-zinc-500/15 text-zinc-400 border border-zinc-500/25',
+      handleClass: 'text-zinc-400 font-medium',
+    };
   }
   return {
-    borderClass: 'border-l-slate-400/60',
-    badgeClass: 'bg-slate-400/20 text-slate-200',
-    handleClass: 'text-white',
+    borderClass: 'border-l-slate-300/55',
+    badgeClass: 'bg-slate-400/15 text-slate-200',
+    handleClass: 'text-slate-100 font-semibold',
   };
 }
 
@@ -306,6 +307,7 @@ interface GroupWorkspaceProps {
   isCompactMode?: boolean;
   onGroupsChanged: () => Promise<void> | void;
   onFocusHandoff?: (itemId: string) => void;
+  onSendToHandoff?: (text: string) => void;
 }
 
 type GroupSubView = 'chat' | 'members' | 'requests' | 'reports' | 'settings';
@@ -333,6 +335,7 @@ export function GroupWorkspace({
   isCompactMode = false,
   onGroupsChanged,
   onFocusHandoff,
+  onSendToHandoff,
 }: GroupWorkspaceProps) {
   const theme = useResolvedModeTheme('group', customization);
 
@@ -375,7 +378,7 @@ export function GroupWorkspace({
   // Composer + handoff drawer + compact tab/scaling controls
   const [chatText, setChatText] = useState('');
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
-  const messageInputRef = useRef<HTMLInputElement | null>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
   const lastScrolledGroupIdRef = useRef<string | null>(null);
@@ -409,12 +412,24 @@ export function GroupWorkspace({
   const [handoffTargetId, setHandoffTargetId] = useState('');
   const [handoffText, setHandoffText] = useState('');
   const [dispatchingHandoff, setDispatchingHandoff] = useState(false);
-  const [focusReading, setFocusReading] = useState<boolean>(() => Boolean(isCompactMode));
+  const [focusReading, setFocusReading] = useState<boolean>(true);
   const [groupPickerOpen, setGroupPickerOpen] = useState(false);
   const [groupSearch, setGroupSearch] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
-  const [stagedImage, setStagedImage] = useState<{ dataUrl: string; name: string } | null>(null);
+  const [stagedImage, setStagedImage] = useState<{
+    dataUrl: string;
+    name: string;
+    mime: string;
+    size: number;
+    isImage: boolean;
+  } | null>(null);
   const [lightboxImage, setLightboxImage] = useState<{ url: string; name?: string } | null>(null);
+  const [fileContextMenu, setFileContextMenu] = useState<{
+    x: number;
+    y: number;
+    url: string;
+    name: string;
+  } | null>(null);
   const [savingWikiMsgId, setSavingWikiMsgId] = useState<string | null>(null);
   const [savedWikiMsgIds, setSavedWikiMsgIds] = useState<Record<string, boolean>>({});
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
@@ -427,6 +442,7 @@ export function GroupWorkspace({
   }, [isCompactMode]);
   const [expandedMsgIds, setExpandedMsgIds] = useState<Record<string, boolean>>({});
   const [expandedSessionIds, setExpandedSessionIds] = useState<Record<string, boolean>>({});
+  const [expandedAiThreadIds, setExpandedAiThreadIds] = useState<Record<string, boolean>>({});
   const [newMsgIds, setNewMsgIds] = useState<Record<string, boolean>>({});
   const knownMsgIdsRef = useRef<Set<string>>(new Set());
   const sessionClustersRef = useRef<ChatSessionCluster[]>([]);
@@ -780,9 +796,34 @@ export function GroupWorkspace({
     () => visibleMessages.filter((m) => m.kind !== 'system').map((m) => m.id),
     [visibleMessages],
   );
+  // Zero-spam AI Discussion folding: agent replies attached to a root message stay
+  // folded inside a collapsible AI Discussion drawer right underneath that root message.
+  const { aiThreadByRootId, feedMessages } = useMemo(() => {
+    const byRoot: Record<string, GroupMessage[]> = {};
+    const visibleIdSet = new Set(visibleMessages.map((m) => m.id));
+    const shouldFold = !threadRootId && !msgSearch.trim() && msgFilter === 'all';
+    if (!shouldFold) {
+      return { aiThreadByRootId: byRoot, feedMessages: visibleMessages };
+    }
+    const foldedIds = new Set<string>();
+    for (const m of visibleMessages) {
+      if (m.senderKind === 'agent' && m.replyToMessageId && visibleIdSet.has(m.replyToMessageId)) {
+        const rootId = threadRootByMsgId[m.id] ?? m.replyToMessageId;
+        if (rootId !== m.id && visibleIdSet.has(rootId)) {
+          (byRoot[rootId] ??= []).push(m);
+          foldedIds.add(m.id);
+        }
+      }
+    }
+    return {
+      aiThreadByRootId: byRoot,
+      feedMessages: visibleMessages.filter((m) => !foldedIds.has(m.id)),
+    };
+  }, [visibleMessages, threadRootId, msgSearch, msgFilter, threadRootByMsgId]);
+
   const sessionClusters = useMemo(
-    () => groupMessagesIntoSessions(visibleMessages),
-    [visibleMessages],
+    () => groupMessagesIntoSessions(feedMessages),
+    [feedMessages],
   );
   sessionClustersRef.current = sessionClusters;
   const forceExpandSessions =
@@ -925,17 +966,40 @@ export function GroupWorkspace({
 
   const handleStageChatImageFile = async (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('Please select an image file (PNG, JPG, WebP, or GIF)');
+    if (file.size > MAX_CHAT_FILE_BYTES) {
+      setErrorMsg('File exceeds the 10 MB limit');
       return;
     }
     setErrorMsg(null);
     try {
-      const prepared = await compressChatImageToDataUrl(file);
-      setStagedImage(prepared);
+      if (file.type.startsWith('image/')) {
+        const prepared = await compressChatImageToDataUrl(file);
+        setStagedImage({
+          dataUrl: prepared.dataUrl,
+          name: prepared.name,
+          mime: file.type || 'image/webp',
+          size: file.size,
+          isImage: true,
+        });
+      } else {
+        const dataUrl = await readFileAsDataUrl(file);
+        setStagedImage({
+          dataUrl,
+          name: (file.name || 'attachment').slice(0, 160),
+          mime: file.type || 'application/octet-stream',
+          size: file.size,
+          isImage: false,
+        });
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to process image');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to process attachment');
     }
+  };
+
+  const openFileSaveContextMenu = (e: ReactMouseEvent, url: string, name: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setFileContextMenu({ x: e.clientX, y: e.clientY, url, name });
   };
 
   const handlePickChatImage = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -944,7 +1008,7 @@ export function GroupWorkspace({
     await handleStageChatImageFile(file);
   };
 
-  const handleComposerPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+  const handleComposerPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of Array.from(items)) {
@@ -977,11 +1041,21 @@ export function GroupWorkspace({
       const res = await daemonApi.sendGroupMessage(activeGroup.id, {
         body: chatText.trim(),
         ...(stagedImage
-          ? { imageUrl: stagedImage.dataUrl, imageName: stagedImage.name }
+          ? stagedImage.isImage
+            ? { imageUrl: stagedImage.dataUrl, imageName: stagedImage.name }
+            : {
+                attachmentUrl: stagedImage.dataUrl,
+                attachmentName: stagedImage.name,
+                attachmentMime: stagedImage.mime,
+                attachmentSize: stagedImage.size,
+              }
           : {}),
         replyToMessageId: replyTo?.id,
       });
       setChatText('');
+      if (messageInputRef.current) {
+        messageInputRef.current.style.height = '34px';
+      }
       setStagedImage(null);
       setReplyTo(null);
       stickToBottomRef.current = true;
@@ -2035,7 +2109,7 @@ export function GroupWorkspace({
                                   </span>
                                 )}
                                 {senderMember?.role === 'owner' && (
-                                  <span className="shrink-0 rounded bg-amber-400/20 px-1 py-0.2 text-[8.5px] font-bold text-amber-300">
+                                  <span className="shrink-0 rounded bg-violet-500/25 border border-violet-400/40 px-1 py-0.2 text-[8.5px] font-bold text-violet-200">
                                     Owner
                                   </span>
                                 )}
@@ -2092,8 +2166,21 @@ export function GroupWorkspace({
                                     <span>Image</span>
                                   </span>
                                 )}
+                                {!msg.imageUrl && msg.attachmentUrl && (
+                                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-white/10 px-1 py-0.2 text-[9px] font-medium text-[var(--text-primary)]">
+                                    {msg.attachmentMime?.startsWith('video/') ? (
+                                      <Film size={9} />
+                                    ) : (
+                                      <FileText size={9} />
+                                    )}
+                                    <span>{msg.attachmentName ?? 'File'}</span>
+                                  </span>
+                                )}
                                 <span className="truncate">
-                                  {collapsedSnippet || (msg.imageName ?? 'Attached image')}
+                                  {collapsedSnippet ||
+                                    msg.imageName ||
+                                    msg.attachmentName ||
+                                    'Attached file'}
                                 </span>
                               </span>
                             )}
@@ -2147,8 +2234,11 @@ export function GroupWorkspace({
                                   onClick={() =>
                                     setLightboxImage({ url: msg.imageUrl!, name: msg.imageName })
                                   }
+                                  onContextMenu={(e) =>
+                                    openFileSaveContextMenu(e, msg.imageUrl!, msg.imageName ?? 'image.webp')
+                                  }
                                   className="group/img block w-full max-w-[320px] cursor-pointer overflow-hidden rounded-xl border border-white/15 bg-black/35 text-left transition hover:border-white/30"
-                                  title="Click to zoom image"
+                                  title="Click for full screen · Right-click to Save As"
                                 >
                                   <img
                                     src={msg.imageUrl}
@@ -2157,9 +2247,62 @@ export function GroupWorkspace({
                                   />
                                   <div className="flex items-center justify-between bg-black/35 px-2 py-1 text-[9.5px] text-slate-300">
                                     <span className="truncate">{msg.imageName ?? 'image.webp'}</span>
-                                    <span className="shrink-0 text-slate-400">Click to zoom</span>
+                                    <span className="shrink-0 text-slate-400">Full screen · Right-click Save</span>
                                   </div>
                                 </button>
+                              )}
+
+                              {msg.attachmentUrl && (
+                                <div
+                                  onContextMenu={(e) =>
+                                    openFileSaveContextMenu(
+                                      e,
+                                      msg.attachmentUrl!,
+                                      msg.attachmentName ?? 'attachment',
+                                    )
+                                  }
+                                  className="overflow-hidden rounded-xl border border-white/15 bg-black/30"
+                                >
+                                  {msg.attachmentMime?.startsWith('video/') ? (
+                                    <video
+                                      src={msg.attachmentUrl}
+                                      controls
+                                      className="max-h-[220px] w-full bg-black"
+                                    />
+                                  ) : null}
+                                  <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[11px]">
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      {msg.attachmentMime?.startsWith('video/') ? (
+                                        <Film size={14} className="shrink-0 text-sky-300" />
+                                      ) : (
+                                        <FileText size={14} className="shrink-0 text-slate-300" />
+                                      )}
+                                      <div className="min-w-0">
+                                        <div className="truncate font-semibold text-[var(--text-primary)]">
+                                          {msg.attachmentName ?? 'attachment'}
+                                        </div>
+                                        {msg.attachmentSize ? (
+                                          <div className="text-[9.5px] text-[var(--text-muted)]">
+                                            {formatBytesShort(msg.attachmentSize)}
+                                          </div>
+                                        ) : null}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        triggerFileSaveAs(
+                                          msg.attachmentUrl!,
+                                          msg.attachmentName ?? 'attachment',
+                                        )
+                                      }
+                                      className="btn-2030-glass inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-[var(--text-primary)]"
+                                    >
+                                      <Download size={10} />
+                                      <span>Save As</span>
+                                    </button>
+                                  </div>
+                                </div>
                               )}
 
                               {visibleBody && (
@@ -2302,6 +2445,38 @@ export function GroupWorkspace({
                                     )}
                                     <span>{savedWikiMsgIds[msg.id] ? 'Saved to Wiki' : 'Save to Wiki'}</span>
                                   </button>
+                                  {onSendToHandoff && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onSendToHandoff(
+                                          `[${activeGroup.name}] ${msg.senderHandle}: ${displayBody}`,
+                                        )
+                                      }
+                                      title="Send this message to Handoff tab (assign to any agent/member or all)"
+                                      className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-sky-300 hover:bg-sky-500/15"
+                                    >
+                                      <Play size={9} />
+                                      <span>Send to Handoff</span>
+                                    </button>
+                                  )}
+                                  {groupAgents.length > 0 && (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(discussionState?.running) || !daemonOnline}
+                                      onClick={() =>
+                                        void daemonApi.startGroupDiscussion(activeGroup.id, {
+                                          topic: displayBody.slice(0, 480) || activeGroup.name,
+                                          replyToMessageId: msg.id,
+                                        })
+                                      }
+                                      title="Have group AI agents discuss this message in a collapsed thread"
+                                      className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-violet-300 hover:bg-violet-500/15 disabled:opacity-45"
+                                    >
+                                      <Sparkles size={9} />
+                                      <span>AI Discuss</span>
+                                    </button>
+                                  )}
                                   {(previewState.isLong || msg.kind === 'handoff') && (
                                     <button
                                       type="button"
@@ -2437,6 +2612,88 @@ export function GroupWorkspace({
                             </div>
                           )}
                         </div>
+
+                        {/* Zero-Spam Collapsed AI Discussion Sub-Thread attached directly under this message */}
+                        {(aiThreadByRootId[msg.id]?.length ?? 0) > 0 && (() => {
+                          const aiReplies = aiThreadByRootId[msg.id]!;
+                          const aiOpen = Boolean(expandedAiThreadIds[msg.id]);
+                          const latestAi = aiReplies[aiReplies.length - 1]!;
+                          const combinedSummary = aiReplies
+                            .map((r) => `${r.senderHandle}: ${r.body}`)
+                            .join('\n\n');
+                          return (
+                            <div className="ml-3 mt-1 border-l-2 border-zinc-500/35 pl-2.5">
+                              <button
+                                type="button"
+                                data-testid={`ai-discussion-toggle-${msg.id}`}
+                                aria-expanded={aiOpen}
+                                onClick={() =>
+                                  setExpandedAiThreadIds((prev) => ({
+                                    ...prev,
+                                    [msg.id]: !prev[msg.id],
+                                  }))
+                                }
+                                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 text-left transition hover:bg-white/[0.05]"
+                              >
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <Bot size={11} className="shrink-0 text-zinc-400" />
+                                  <span className="text-[10px] font-semibold text-zinc-300">
+                                    AI Discussion ({aiReplies.length}{' '}
+                                    {aiReplies.length === 1 ? 'reply' : 'replies'})
+                                  </span>
+                                  {!aiOpen && (
+                                    <span className="truncate text-[10px] text-[var(--text-muted)]">
+                                      · {latestAi.senderHandle}: {toCollapsedSnippet(latestAi.body, 48)}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="flex shrink-0 items-center gap-0.5 text-[9.5px] text-[var(--text-muted)]">
+                                  <span>{aiOpen ? 'Hide' : 'Open'}</span>
+                                  {aiOpen ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+                                </span>
+                              </button>
+
+                              {aiOpen && (
+                                <div className="mt-1 space-y-1.5 rounded-xl border border-white/[0.06] bg-black/20 p-2">
+                                  {aiReplies.map((reply) => (
+                                    <div
+                                      key={reply.id}
+                                      className="rounded-lg border border-white/[0.05] border-l-2 border-l-zinc-500/45 bg-white/[0.02] px-2.5 py-1.5"
+                                    >
+                                      <div className="mb-0.5 flex items-center justify-between gap-2">
+                                        <span className="text-[10px] font-medium text-zinc-400">
+                                          {reply.senderHandle}
+                                        </span>
+                                        <span className="font-mono-axiom text-[9px] text-[var(--text-muted)]">
+                                          {formatTimeShort(reply.createdAt)}
+                                        </span>
+                                      </div>
+                                      <p className="select-text cursor-text whitespace-pre-wrap break-words text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+                                        {renderBodyWithMentions(reply.body)}
+                                      </p>
+                                    </div>
+                                  ))}
+                                  {onSendToHandoff && (
+                                    <div className="flex justify-end pt-0.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onSendToHandoff(
+                                            `[${activeGroup.name} · AI Discussion]\n${combinedSummary}`,
+                                          )
+                                        }
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/25"
+                                      >
+                                        <Play size={9} />
+                                        <span>Send Discussion to Handoff</span>
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}
@@ -2582,26 +2839,38 @@ export function GroupWorkspace({
               )}
 
               {stagedImage && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[var(--surface-card)] px-2.5 py-1.5">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-[var(--surface-card)] px-2.5 py-1.5">
                   <div className="flex min-w-0 items-center gap-2">
-                    <img
-                      src={stagedImage.dataUrl}
-                      alt={stagedImage.name}
-                      className="h-9 w-9 shrink-0 rounded-lg border border-white/15 object-cover"
-                    />
+                    {stagedImage.isImage ? (
+                      <img
+                        src={stagedImage.dataUrl}
+                        alt={stagedImage.name}
+                        className="h-9 w-9 shrink-0 rounded-lg border border-white/15 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.06]">
+                        {stagedImage.mime.startsWith('video/') ? (
+                          <Film size={15} className="text-sky-300" />
+                        ) : (
+                          <FileText size={15} className="text-slate-300" />
+                        )}
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <div className="truncate text-[10.5px] font-semibold text-[var(--text-primary)]">
                         {stagedImage.name}
                       </div>
                       <div className="text-[9.5px] text-[var(--text-muted)]">
-                        Ready to send · EXIF stripped
+                        {stagedImage.isImage
+                          ? 'Ready to send · EXIF stripped'
+                          : `${formatBytesShort(stagedImage.size)} · Ready to send`}
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStagedImage(null)}
-                    aria-label="Remove attached image"
+                    aria-label="Remove attachment"
                     className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text-primary)]"
                   >
                     <X size={12} />
@@ -2609,12 +2878,12 @@ export function GroupWorkspace({
                 </div>
               )}
 
-              {/* Message input row with + Image attach & Ctrl+V paste */}
-              <div className="flex items-center gap-1.5">
+              {/* Message input row with universal File/Image attach & Ctrl+V paste */}
+              <div className="flex items-end gap-1.5">
                 <input
                   ref={chatImageInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  accept="*/*"
                   className="hidden"
                   onChange={(e) => void handlePickChatImage(e)}
                 />
@@ -2623,18 +2892,23 @@ export function GroupWorkspace({
                   data-testid="group-attach-image-btn"
                   disabled={Boolean(myMember?.muted) || sendingMsg}
                   onClick={() => chatImageInputRef.current?.click()}
-                  title="Attach image (or paste with Ctrl+V)"
-                  aria-label="Attach image"
-                  className="btn-2030-glass flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                  title="Attach image, video, document, or ZIP (up to 10 MB) · or Ctrl+V image"
+                  aria-label="Attach file or image"
+                  className="btn-2030-glass flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
                 >
-                  <ImageIcon size={13} />
+                  <Paperclip size={13} />
                 </button>
-                <input
+                <textarea
                   ref={messageInputRef}
-                  type="text"
+                  rows={1}
                   disabled={Boolean(myMember?.muted)}
                   value={chatText}
-                  onChange={(e) => setChatText(e.target.value)}
+                  onChange={(e) => {
+                    setChatText(e.target.value);
+                    const el = e.currentTarget;
+                    el.style.height = 'auto';
+                    el.style.height = `${Math.min(148, Math.max(34, el.scrollHeight))}px`;
+                  }}
                   onPaste={handleComposerPaste}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
@@ -2647,7 +2921,8 @@ export function GroupWorkspace({
                       ? 'You are muted in this group'
                       : 'Message group, paste image (Ctrl+V), or @agent…'
                   }
-                  className="flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:outline-none"
+                  style={{ minHeight: '34px', maxHeight: '148px' }}
+                  className="cozy-scroll flex-1 resize-none rounded-2xl bg-[var(--surface-card)] px-3 py-1.5 text-[11.5px] leading-snug text-[var(--text-primary)] border border-[var(--border-subtle)] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -2753,120 +3028,195 @@ export function GroupWorkspace({
                 </div>
               )}
 
-              <div className="cozy-scroll max-h-[42vh] space-y-1 overflow-y-auto pr-0.5">
+              <div className="cozy-scroll max-h-[42vh] space-y-2.5 overflow-y-auto pr-0.5">
                 {filteredMembers.length === 0 ? (
                   <p className="text-[11px] text-slate-400">No members match the current filter.</p>
-                ) : (
-                  filteredMembers.map((member) => {
-                  const canModerate =
-                    member.role !== 'owner' &&
-                    (isOwner || (isAdmin && member.role !== 'admin'));
-                  return (
-                    <div
-                      key={member.actorId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        {member.kind === 'agent' && <Bot size={12} className="text-violet-300" />}
-                        <span className="text-[11px] font-semibold text-white">{member.handle}</span>
-                        <span className="rounded bg-white/[0.08] px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-300">
-                          {member.role}
-                        </span>
-                        {member.muted && (
-                          <span className="rounded bg-rose-500/20 px-1 py-0.5 text-[9px] text-rose-300">
-                            Muted
-                          </span>
+                ) : (() => {
+                  const humanMembers = filteredMembers.filter((m) => m.kind === 'human');
+                  const agentMembers = filteredMembers.filter((m) => m.kind === 'agent');
+                  const resolveOwnerHandle = (agent: GroupMember): string => {
+                    const ownerId = agent.addedByActorId || activeGroup.ownerActorId;
+                    const found = activeGroup.members.find((m) => m.actorId === ownerId);
+                    return found?.handle ?? '@owner';
+                  };
+                  const renderMemberCard = (member: GroupMember) => {
+                    const canModerate =
+                      member.role !== 'owner' &&
+                      (isOwner || (isAdmin && member.role !== 'admin'));
+                    const accent = getParticipantAccent(member.handle, member.kind, member.role);
+                    const ownedAgents =
+                      member.kind === 'human'
+                        ? activeGroup.members.filter(
+                            (a) =>
+                              a.kind === 'agent' &&
+                              (a.addedByActorId || activeGroup.ownerActorId) === member.actorId,
+                          )
+                        : [];
+                    return (
+                      <div
+                        key={member.actorId}
+                        className={cn(
+                          'flex flex-col gap-1 rounded-xl border border-white/[0.06] border-l-2 bg-white/[0.03] px-2.5 py-1.5',
+                          accent.borderClass,
                         )}
-                      </div>
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {member.kind === 'agent' && <Bot size={12} className="text-zinc-400" />}
+                            <span className={cn('text-[11px]', accent.handleClass)}>{member.handle}</span>
+                            <span
+                              className={cn(
+                                'rounded px-1.5 py-0.5 text-[8.5px] font-bold uppercase',
+                                member.role === 'owner'
+                                  ? 'bg-violet-500/25 text-violet-200 border border-violet-400/35'
+                                  : member.role === 'admin'
+                                    ? 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
+                                    : member.kind === 'agent'
+                                      ? 'bg-zinc-500/15 text-zinc-400'
+                                      : 'bg-white/[0.08] text-slate-300',
+                              )}
+                            >
+                              {member.kind === 'agent' ? 'AI Agent' : member.role}
+                            </span>
+                            {member.kind === 'agent' && (
+                              <span className="text-[9.5px] text-[var(--text-muted)]">
+                                · of {resolveOwnerHandle(member)}
+                              </span>
+                            )}
+                            {member.muted && (
+                              <span className="rounded bg-rose-500/20 px-1 py-0.5 text-[9px] text-rose-300">
+                                Muted
+                              </span>
+                            )}
+                          </div>
 
-                      {canModerate && (
-                        <div className="flex flex-wrap items-center gap-1">
-                          {isOwner && member.kind === 'human' && (
-                            <>
+                          {canModerate && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {isOwner && member.kind === 'human' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void runGroupAction(async () => {
+                                        await daemonApi.updateGroupMember(activeGroup.id, member.actorId, {
+                                          role: member.role === 'admin' ? 'member' : 'admin',
+                                        });
+                                        await onGroupsChanged();
+                                      }, 'Failed to update member role')
+                                    }
+                                    title={member.role === 'admin' ? 'Demote to Member' : 'Make Admin'}
+                                    className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-sky-200 hover:bg-sky-500/30"
+                                  >
+                                    {member.role === 'admin' ? (
+                                      <>
+                                        <ShieldOff size={9} /> Demote
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Shield size={9} /> Make Admin
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void runGroupAction(async () => {
+                                        await daemonApi.transferGroupOwner(activeGroup.id, member.actorId);
+                                        await onGroupsChanged();
+                                      }, 'Failed to transfer ownership')
+                                    }
+                                    title="Transfer Ownership"
+                                    className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-violet-200 hover:bg-violet-500/30"
+                                  >
+                                    <Crown size={9} /> Transfer
+                                  </button>
+                                </>
+                              )}
                               <button
                                 type="button"
                                 onClick={() =>
                                   void runGroupAction(async () => {
                                     await daemonApi.updateGroupMember(activeGroup.id, member.actorId, {
-                                      role: member.role === 'admin' ? 'member' : 'admin',
+                                      muted: !member.muted,
                                     });
                                     await onGroupsChanged();
-                                  }, 'Failed to update member role')
+                                  }, 'Failed to update mute state')
                                 }
-                                title={member.role === 'admin' ? 'Demote to Member' : 'Make Admin'}
-                                className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-sky-200 hover:bg-sky-500/30"
+                                title={member.muted ? 'Unmute' : 'Mute'}
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-white/[0.08] px-1.5 py-0.5 text-[9px] text-slate-200 hover:bg-white/[0.14]"
                               >
-                                {member.role === 'admin' ? (
-                                  <>
-                                    <ShieldOff size={9} /> Demote
-                                  </>
-                                ) : (
-                                  <>
-                                    <Shield size={9} /> Make Admin
-                                  </>
-                                )}
+                                {member.muted ? <Volume2 size={9} /> : <VolumeX size={9} />}
+                                <span>{member.muted ? 'Unmute' : 'Mute'}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() =>
                                   void runGroupAction(async () => {
-                                    await daemonApi.transferGroupOwner(activeGroup.id, member.actorId);
+                                    await daemonApi.kickGroupMember(activeGroup.id, member.actorId);
                                     await onGroupsChanged();
-                                  }, 'Failed to transfer ownership')
+                                  }, 'Failed to kick member')
                                 }
-                                title="Transfer Ownership"
-                                className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-amber-200 hover:bg-amber-500/30"
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-rose-200 hover:bg-rose-500/30"
                               >
-                                <Crown size={9} /> Transfer
+                                <UserMinus size={9} /> Kick
                               </button>
-                            </>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void runGroupAction(async () => {
+                                    await daemonApi.banGroupMember(activeGroup.id, member.actorId);
+                                    await onGroupsChanged();
+                                  }, 'Failed to ban member')
+                                }
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-rose-600/30 px-1.5 py-0.5 text-[9px] font-semibold text-rose-100 hover:bg-rose-600/45"
+                              >
+                                <Ban size={9} /> Ban
+                              </button>
+                            </div>
                           )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void runGroupAction(async () => {
-                                await daemonApi.updateGroupMember(activeGroup.id, member.actorId, {
-                                  muted: !member.muted,
-                                });
-                                await onGroupsChanged();
-                              }, 'Failed to update mute state')
-                            }
-                            title={member.muted ? 'Unmute' : 'Mute'}
-                            className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-white/[0.08] px-1.5 py-0.5 text-[9px] text-slate-200 hover:bg-white/[0.14]"
-                          >
-                            {member.muted ? <Volume2 size={9} /> : <VolumeX size={9} />}
-                            <span>{member.muted ? 'Unmute' : 'Mute'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void runGroupAction(async () => {
-                                await daemonApi.kickGroupMember(activeGroup.id, member.actorId);
-                                await onGroupsChanged();
-                              }, 'Failed to kick member')
-                            }
-                            className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-rose-200 hover:bg-rose-500/30"
-                          >
-                            <UserMinus size={9} /> Kick
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void runGroupAction(async () => {
-                                await daemonApi.banGroupMember(activeGroup.id, member.actorId);
-                                await onGroupsChanged();
-                              }, 'Failed to ban member')
-                            }
-                            className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-rose-600/30 px-1.5 py-0.5 text-[9px] font-semibold text-rose-100 hover:bg-rose-600/45"
-                          >
-                            <Ban size={9} /> Ban
-                          </button>
+                        </div>
+                        {ownedAgents.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1 pl-2 pt-0.5 text-[9.5px] text-zinc-400">
+                            <CornerDownRight size={9} className="shrink-0 opacity-60" />
+                            <span>Agents:</span>
+                            {ownedAgents.map((a) => (
+                              <span
+                                key={a.actorId}
+                                className="inline-flex items-center gap-0.5 rounded-full border border-zinc-500/25 bg-zinc-500/10 px-1.5 py-0.2 text-[9px] text-zinc-300"
+                              >
+                                <Bot size={8} />
+                                {a.handle}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  };
+
+                  return (
+                    <>
+                      {humanMembers.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 px-1 text-[9.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                            <Users size={10} />
+                            <span>Humans ({humanMembers.length})</span>
+                          </div>
+                          {humanMembers.map(renderMemberCard)}
                         </div>
                       )}
-                    </div>
+                      {agentMembers.length > 0 && (
+                        <div className="space-y-1 pt-1">
+                          <div className="flex items-center gap-1.5 px-1 text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+                            <Bot size={10} />
+                            <span>AI Agents ({agentMembers.length})</span>
+                          </div>
+                          {agentMembers.map(renderMemberCard)}
+                        </div>
+                      )}
+                    </>
                   );
-                })
-                )}
+                })()}
               </div>
 
               {activeGroup.bannedActorIds.length > 0 && isAdmin && (
@@ -3382,34 +3732,88 @@ export function GroupWorkspace({
           </div>
         );
       })()}
-      {lightboxImage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setLightboxImage(null)}
-        >
+      {lightboxImage &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="relative flex max-h-[88vh] max-w-[90vw] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[var(--surface-popover)] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[99999] flex flex-col bg-black/92 backdrop-blur-md"
+            onClick={() => setLightboxImage(null)}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2 text-xs text-[var(--text-primary)]">
+            <div
+              className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/60 px-4 py-2.5 text-xs text-white"
+              onClick={(e) => e.stopPropagation()}
+            >
               <span className="truncate font-semibold">{lightboxImage.name ?? 'Image'}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerFileSaveAs(lightboxImage.url, lightboxImage.name ?? 'image.webp')
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
+                >
+                  <Download size={12} />
+                  <span>Save As</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(null)}
+                  aria-label="Close full screen preview"
+                  className="cursor-pointer rounded-xl border border-white/15 bg-white/10 p-1.5 text-white hover:bg-white/20"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+            <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+              <img
+                src={lightboxImage.url}
+                alt={lightboxImage.name ?? 'Full screen image preview'}
+                onClick={(e) => e.stopPropagation()}
+                onContextMenu={(e) =>
+                  openFileSaveContextMenu(e, lightboxImage.url, lightboxImage.name ?? 'image.webp')
+                }
+                className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {fileContextMenu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100000]"
+            onClick={() => setFileContextMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setFileContextMenu(null);
+            }}
+          >
+            <div
+              className="fixed min-w-[148px] rounded-xl border border-white/15 bg-[var(--surface-popover)] p-1 shadow-2xl backdrop-blur-xl"
+              style={{
+                left: Math.min(fileContextMenu.x, window.innerWidth - 165),
+                top: Math.min(fileContextMenu.y, window.innerHeight - 64),
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
-                onClick={() => setLightboxImage(null)}
-                aria-label="Close image preview"
-                className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+                onClick={() => {
+                  triggerFileSaveAs(fileContextMenu.url, fileContextMenu.name);
+                  setFileContextMenu(null);
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold text-[var(--text-primary)] hover:bg-white/10"
               >
-                <X size={14} />
+                <Download size={12} />
+                <span>Save As…</span>
               </button>
             </div>
-            <img
-              src={lightboxImage.url}
-              alt={lightboxImage.name ?? 'Full image preview'}
-              className="max-h-[78vh] max-w-[86vw] object-contain"
-            />
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

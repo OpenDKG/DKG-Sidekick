@@ -725,13 +725,24 @@ textarea::placeholder {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
 select:focus-visible,
 [role='tab']:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--mode-accent, #38bdf8) !important;
+  outline: 1.5px solid var(--border-strong) !important;
   outline-offset: 2px;
+}
+
+input:not([type='checkbox']):not([type='radio']),
+textarea {
+  border-radius: 14px;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline: none !important;
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.07);
 }
 
 @media (pointer: coarse) {

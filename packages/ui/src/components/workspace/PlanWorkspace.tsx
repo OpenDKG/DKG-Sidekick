@@ -113,6 +113,9 @@ export function PlanWorkspace({
   const [generatingStepsId, setGeneratingStepsId] = useState<string | null>(null);
   const [aiStepsError, setAiStepsError] = useState<string | null>(null);
   const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
+  const [expandedStepNoteIds, setExpandedStepNoteIds] = useState<Record<string, boolean>>({});
+  const [editingStepNoteId, setEditingStepNoteId] = useState<string | null>(null);
+  const [stepNoteDraft, setStepNoteDraft] = useState('');
   const [editDetailsOpenIds, setEditDetailsOpenIds] = useState<Record<string, boolean>>({});
   const [editingBodies, setEditingBodies] = usePersistedDraft<Record<string, string>>('plan:editingBodies', {});
   const [editingTitles, setEditingTitles] = usePersistedDraft<Record<string, string>>('plan:editingTitles', {});
@@ -297,6 +300,23 @@ export function PlanWorkspace({
       return false;
     } finally {
       setSavingStepsId(null);
+    }
+  };
+
+  const saveStepWorkNote = async (item: WorkspaceItem, stepId: string, note: string) => {
+    if (savingStepsId) return;
+    const steps = item.checklist ?? [];
+    const trimmed = note.trim();
+    const updated = steps.map((s) =>
+      s.id === stepId ? { ...s, workNote: trimmed || undefined } : s,
+    );
+    const ok = await saveSteps(item.id, updated);
+    if (ok) {
+      setEditingStepNoteId(null);
+      setStepNoteDraft('');
+      if (trimmed) {
+        setExpandedStepNoteIds((prev) => ({ ...prev, [stepId]: false }));
+      }
     }
   };
 
@@ -703,57 +723,154 @@ export function PlanWorkspace({
                             No checklist steps yet — add one below or generate with AI.
                           </p>
                         ) : (
-                          steps.map((step) => (
-                            <button
-                              key={step.id}
-                              type="button"
-                              disabled={savingStepsId === item.id}
-                              onPointerDown={() => setDragDisabled(true)}
-                              onClick={() => void toggleStep(item, step.id)}
-                              className="flex cursor-pointer items-start gap-2 rounded-xl px-2 py-1 text-left transition hover:bg-[var(--surface-chip)]"
-                            >
-                              <span
-                                className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition"
-                                style={{
-                                  borderColor: step.done ? theme.accentHex : 'var(--border-strong)',
-                                  backgroundColor: step.done ? `${theme.accentHex}24` : 'transparent',
-                                }}
+                          steps.map((step) => {
+                            const noteExpanded = Boolean(expandedStepNoteIds[step.id]);
+                            const isEditingNote = editingStepNoteId === step.id;
+                            return (
+                              <div
+                                key={step.id}
+                                className="rounded-xl px-2 py-1 transition hover:bg-[var(--surface-chip)]"
                               >
-                                <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
-                                  <motion.path
-                                    d="M2.5 7.2L5.6 10.3L11.5 3.8"
-                                    stroke={theme.accentHex}
-                                    strokeWidth="2.1"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    initial={false}
-                                    animate={{
-                                      pathLength: step.done ? 1 : 0,
-                                      opacity: step.done ? 1 : 0,
+                                <div className="flex items-start gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={savingStepsId === item.id}
+                                    onPointerDown={() => setDragDisabled(true)}
+                                    onClick={() => void toggleStep(item, step.id)}
+                                    className="mt-0.5 flex h-4.5 w-4.5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition"
+                                    style={{
+                                      borderColor: step.done ? theme.accentHex : 'var(--border-strong)',
+                                      backgroundColor: step.done ? `${theme.accentHex}24` : 'transparent',
                                     }}
-                                    transition={{ duration: 0.25, ease: 'easeOut' }}
-                                  />
-                                </svg>
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <span
-                                  className={cn(
-                                    'block whitespace-pre-wrap break-words text-xs transition',
-                                    step.done
-                                      ? 'line-through text-[var(--text-muted)]'
-                                      : 'text-[var(--text-primary)]',
-                                  )}
-                                >
-                                  {step.text}
-                                </span>
-                                {step.done && step.completedBy && (
-                                  <span className="font-mono-axiom text-[9px] text-emerald-400">
-                                    completed by {step.completedBy}
-                                  </span>
-                                )}
+                                    aria-label={step.done ? `Mark "${step.text}" incomplete` : `Complete "${step.text}"`}
+                                  >
+                                    <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+                                      <motion.path
+                                        d="M2.5 7.2L5.6 10.3L11.5 3.8"
+                                        stroke={theme.accentHex}
+                                        strokeWidth="2.1"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        initial={false}
+                                        animate={{
+                                          pathLength: step.done ? 1 : 0,
+                                          opacity: step.done ? 1 : 0,
+                                        }}
+                                        transition={{ duration: 0.25, ease: 'easeOut' }}
+                                      />
+                                    </svg>
+                                  </button>
+                                  <div className="min-w-0 flex-1">
+                                    <button
+                                      type="button"
+                                      disabled={savingStepsId === item.id}
+                                      onPointerDown={() => setDragDisabled(true)}
+                                      onClick={() => void toggleStep(item, step.id)}
+                                      className="block w-full cursor-pointer text-left"
+                                    >
+                                      <span
+                                        className={cn(
+                                          'block whitespace-pre-wrap break-words text-xs transition',
+                                          step.done
+                                            ? 'line-through text-[var(--text-muted)]'
+                                            : 'text-[var(--text-primary)]',
+                                        )}
+                                      >
+                                        {step.text}
+                                      </span>
+                                    </button>
+                                    {step.done && (
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                        {step.completedBy && (
+                                          <span className="font-mono-axiom text-[9px] text-emerald-400">
+                                            completed by {step.completedBy}
+                                          </span>
+                                        )}
+                                        {step.workNote ? (
+                                          <button
+                                            type="button"
+                                            onPointerDown={() => setDragDisabled(true)}
+                                            onClick={() =>
+                                              setExpandedStepNoteIds((prev) => ({
+                                                ...prev,
+                                                [step.id]: !prev[step.id],
+                                              }))
+                                            }
+                                            className="inline-flex cursor-pointer items-center gap-0.5 rounded-md bg-white/[0.06] px-1.5 py-0.2 text-[9px] font-semibold text-[var(--text-secondary)] hover:bg-white/[0.12]"
+                                          >
+                                            <span>{noteExpanded ? 'Hide work log ▴' : 'Work log ▾'}</span>
+                                          </button>
+                                        ) : null}
+                                        <button
+                                          type="button"
+                                          onPointerDown={() => setDragDisabled(true)}
+                                          onClick={() => {
+                                            setEditingStepNoteId(isEditingNote ? null : step.id);
+                                            setStepNoteDraft(step.workNote ?? '');
+                                          }}
+                                          className="cursor-pointer text-[9px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                        >
+                                          {step.workNote ? 'Edit note' : '+ Log what was done'}
+                                        </button>
+                                      </div>
+                                    )}
+
+                                    {step.done && step.workNote && noteExpanded && !isEditingNote && (
+                                      <p className="mt-1 whitespace-pre-wrap break-words rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                                        {step.workNote}
+                                      </p>
+                                    )}
+
+                                    {isEditingNote && (
+                                      <div
+                                        className="mt-1.5 space-y-1.5"
+                                        onPointerDown={() => setDragDisabled(true)}
+                                      >
+                                        <textarea
+                                          rows={2}
+                                          value={stepNoteDraft}
+                                          onChange={(e) => {
+                                            setStepNoteDraft(e.target.value);
+                                            const el = e.currentTarget;
+                                            el.style.height = 'auto';
+                                            el.style.height = `${Math.min(120, Math.max(44, el.scrollHeight))}px`;
+                                          }}
+                                          placeholder="What did you (or your agent) complete on this step?"
+                                          className="w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)] focus:outline-none"
+                                        />
+                                        <div className="flex justify-end gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setEditingStepNoteId(null);
+                                              setStepNoteDraft('');
+                                            }}
+                                            className="cursor-pointer rounded-lg px-2 py-0.5 text-[10px] text-[var(--text-muted)] hover:bg-white/[0.08]"
+                                          >
+                                            Cancel
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={savingStepsId === item.id}
+                                            onClick={() =>
+                                              void saveStepWorkNote(item, step.id, stepNoteDraft)
+                                            }
+                                            className="cursor-pointer rounded-lg px-2.5 py-0.5 text-[10px] font-bold"
+                                            style={{
+                                              background: 'var(--send-btn-bg, #f1f5f9)',
+                                              color: 'var(--send-btn-text, #0f172a)',
+                                            }}
+                                          >
+                                            Save log
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
                               </div>
-                            </button>
-                          ))
+                            );
+                          })
                         )}
                       </div>
 

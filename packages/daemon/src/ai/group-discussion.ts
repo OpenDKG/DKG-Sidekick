@@ -20,6 +20,7 @@ export interface TriggerGroupDiscussionInput {
   topic?: string;
   mentionedHandles?: string[];
   maxTurns?: number;
+  replyToMessageId?: string;
 }
 
 function buildTranscript(messages: GroupMessage[]): string {
@@ -105,8 +106,12 @@ export class GroupDiscussionOrchestrator {
     const controller = new AbortController();
     this.activeControllers.set(groupId, controller);
     const initialHistory = this.opts.store.listGroupMessages(groupId, 40);
-    let lastMessageId = [...initialHistory].reverse().find((m) => m.kind !== 'system')?.id;
-    let lastSpeakerHandle = [...initialHistory].reverse().find((m) => m.kind !== 'system')?.senderHandle;
+    const rootMsgId = input.replyToMessageId;
+    const rootMsg = rootMsgId ? initialHistory.find((m) => m.id === rootMsgId) : undefined;
+    let lastMessageId = rootMsgId ?? [...initialHistory].reverse().find((m) => m.kind !== 'system')?.id;
+    let lastSpeakerHandle =
+      rootMsg?.senderHandle ?? [...initialHistory].reverse().find((m) => m.kind !== 'system')?.senderHandle;
+    const selfActorId = this.opts.store.getSelfIdentity().actorId;
 
     try {
       for (let turn = 1; turn <= maxTurns; turn++) {
@@ -130,6 +135,32 @@ export class GroupDiscussionOrchestrator {
           turn,
           maxTurns,
         });
+
+        // If this agent belongs to another human member (remote peer over relay),
+        // wait briefly for their agent to post a reply before continuing the turn rotation.
+        const isRemotePeerAgent =
+          Boolean(agent.addedByActorId) && agent.addedByActorId !== selfActorId;
+        if (isRemotePeerAgent) {
+          const preCount = this.opts.store.listGroupMessages(groupId, 50).length;
+          let remoteReplied = false;
+          for (let waitStep = 0; waitStep < 8; waitStep += 1) {
+            if (controller.signal.aborted) break;
+            await new Promise((r) => setTimeout(r, 1500));
+            const latestMsgs = this.opts.store.listGroupMessages(groupId, 50);
+            if (latestMsgs.length > preCount) {
+              const newest = latestMsgs[latestMsgs.length - 1];
+              if (newest && newest.senderActorId === agent.actorId) {
+                lastMessageId = rootMsgId ?? newest.id;
+                lastSpeakerHandle = newest.senderHandle;
+                remoteReplied = true;
+                break;
+              }
+            }
+          }
+          if (remoteReplied || controller.signal.aborted) {
+            continue;
+          }
+        }
 
         const history = this.opts.store.listGroupMessages(groupId, 24);
         const transcript = buildTranscript(history);
@@ -202,9 +233,9 @@ export class GroupDiscussionOrchestrator {
           senderKind: 'agent',
           body: replyText,
           kind: 'chat',
-          ...(lastMessageId ? { replyToMessageId: lastMessageId } : {}),
+          ...(rootMsgId ? { replyToMessageId: rootMsgId } : lastMessageId ? { replyToMessageId: lastMessageId } : {}),
         });
-        lastMessageId = msg.id;
+        lastMessageId = rootMsgId ?? msg.id;
         lastSpeakerHandle = msg.senderHandle;
         this.opts.broadcast({ type: 'group_message', groupId, message: msg });
         const refreshedGroup = this.opts.store.getGroupById(groupId);

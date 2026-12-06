@@ -789,6 +789,71 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
     onRepairManagedNode: async (opts) =>
       Boolean(await managedDkgNode.repair({ forceEnable: Boolean(opts?.manual) })),
     onHealthChanged: (snapshot) => {
+      if (resolveDkgTransportMode() === 'cloud-relay') {
+        const live = relayAdapter.getLastHealth();
+        if (!live) {
+          void relayAdapter.checkHealth().catch(() => {});
+          return;
+        }
+        const ruleset = relayRulesetSync.getSnapshot();
+        const rulesCount = ruleset?.verifiedRulesCount ?? live.verifiedRules ?? 0;
+        const triples = ruleset?.downloadedTriples ?? live.downloadedTriples ?? 0;
+        const assets = ruleset?.graphAssets ?? live.graphAssets ?? 0;
+        const fmt = (n: number) => n.toLocaleString('en-US');
+        broadcast({
+          type: 'services_health',
+          health: {
+            ...snapshot,
+            overall: live.ok ? 'running' : 'degraded',
+            updatedAt: live.checkedAt,
+            dkg: {
+              ...snapshot.dkg,
+              state: live.ok ? 'running' : 'degraded',
+              summary: live.ok
+                ? `OpenDKG Relay connected · ${fmt(assets)} assets · ${fmt(triples)} triples`
+                : `OpenDKG Relay unreachable (${live.error ?? 'offline'})`,
+              detail: live.relayUrl,
+              repairAttempts: 0,
+              lastRepairResult: undefined,
+              nextRetryAt: undefined,
+              lastCheckedAt: live.checkedAt,
+            },
+            blackbox: {
+              ...snapshot.blackbox,
+              state: 'running',
+              summary:
+                rulesCount > 0
+                  ? `Safety Shield active · ${fmt(rulesCount)} verified rules (OpenDKG Relay)`
+                  : 'Safety Shield active · local fast-path + OpenDKG Relay',
+              detail: live.relayUrl,
+              repairAttempts: 0,
+              lastRepairResult: undefined,
+              nextRetryAt: undefined,
+              lastCheckedAt: live.checkedAt,
+            },
+          },
+          timestamp: new Date().toISOString(),
+        });
+        const cached = dkg.getCachedStatus();
+        broadcast({
+          type: 'dkg_status',
+          status: {
+            ...cached,
+            connected: live.ok,
+            url: live.relayUrl,
+            healthState: live.ok ? 'running' : 'offline',
+            summary: live.ok
+              ? `OpenDKG Relay connected · ${fmt(assets)} assets`
+              : `OpenDKG Relay unreachable (${live.error ?? 'offline'})`,
+            contextGraphReady: live.ok,
+            nodeVersion: live.ok ? `OpenDKG Relay v${live.version ?? '1.1'}` : undefined,
+            peerId: store.getSelfIdentity().dkgPeerId || store.getSelfIdentity().actorId,
+            lastError: live.ok ? undefined : live.error,
+            checkedAt: live.checkedAt,
+          },
+        });
+        return;
+      }
       broadcast({
         type: 'services_health',
         health: snapshot,
@@ -2278,7 +2343,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
           return;
         }
         if (method === 'POST') {
-          const rawBody = await readJsonBody(req, 640 * 1024);
+          const rawBody = await readJsonBody(req, 15 * 1024 * 1024);
           const input = SendGroupMessageRequestSchema.parse(rawBody);
           const self = store.getSelfIdentity();
           const preGroup = store.getGroupById(groupId);
@@ -2331,6 +2396,10 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
             body: input.body,
             imageUrl: input.imageUrl,
             imageName: input.imageName,
+            attachmentUrl: input.attachmentUrl,
+            attachmentName: input.attachmentName,
+            attachmentMime: input.attachmentMime,
+            attachmentSize: input.attachmentSize,
             kind: 'chat',
             replyToMessageId: input.replyToMessageId,
           });
@@ -2352,6 +2421,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
               groupId,
               topic: input.body,
               mentionedHandles: mentionedHandles.length > 0 ? mentionedHandles : undefined,
+              replyToMessageId: message.id,
             });
           }
 
@@ -2488,6 +2558,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
           groupId,
           topic: input.topic,
           maxTurns,
+          replyToMessageId: input.replyToMessageId,
         });
         sendJson(res, 202, { started: true, maxTurns });
         return;
@@ -2982,7 +3053,6 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
             ...cached,
             connected: live.ok,
             url: live.relayUrl,
-            apiUrl: live.relayUrl,
             healthState: live.ok ? 'running' : 'offline',
             summary: live.ok
               ? `OpenDKG Relay connected · ${(live.graphAssets ?? 0).toLocaleString('en-US')} assets`
@@ -3657,6 +3727,18 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         return;
       }
 
+      if (method === 'POST' && pathname === '/api/wiki/launch') {
+        const result = await wikiBridge.launchLocalWiki();
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/wiki/install') {
+        const result = await wikiBridge.installAndLaunchWiki();
+        sendJson(res, 200, result);
+        return;
+      }
+
       if (method === 'PATCH' && pathname === '/api/wiki/settings') {
         const rawBody = await readJsonBody(req, SMALL_JSON_BODY_BYTES);
         const input = UpdateWikiSettingsSchema.parse(rawBody);
@@ -3844,9 +3926,31 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       scheduler.start();
       const initialTransportMode = resolveDkgTransportMode();
       if (initialTransportMode === 'cloud-relay') {
-        void relayAdapter.checkHealth().catch((err: unknown) => {
-          console.error(`[dkg-mini/daemon] initial Cloud Relay health check failed: ${String(err)}`);
-        });
+        void relayAdapter
+          .checkHealth()
+          .then((live) => {
+            const cached = dkg.getCachedStatus();
+            broadcast({
+              type: 'dkg_status',
+              status: {
+                ...cached,
+                connected: live.ok,
+                url: live.relayUrl,
+                healthState: live.ok ? 'running' : 'offline',
+                summary: live.ok
+                  ? `OpenDKG Relay connected · ${(live.graphAssets ?? 0).toLocaleString('en-US')} assets`
+                  : `OpenDKG Relay unreachable (${live.error ?? 'offline'})`,
+                contextGraphReady: live.ok,
+                nodeVersion: live.ok ? `OpenDKG Relay v${live.version ?? '1.1'}` : undefined,
+                peerId: store.getSelfIdentity().dkgPeerId || store.getSelfIdentity().actorId,
+                lastError: live.ok ? undefined : live.error,
+                checkedAt: live.checkedAt,
+              },
+            });
+          })
+          .catch((err: unknown) => {
+            console.error(`[dkg-mini/daemon] initial Cloud Relay health check failed: ${String(err)}`);
+          });
       } else {
         dkg.startPolling();
         dkg.checkStatus().catch((err: unknown) => {

@@ -250,10 +250,10 @@ describe('ModeBar placement & GroupWorkspace interactions', () => {
     expect(discussSpy).toHaveBeenCalledWith('grp_1', { topic: 'Ship v1.2' });
 
     // Send a group message
-    const chatInput = view!.container.querySelector<HTMLInputElement>('input[placeholder*="Message group"]');
+    const chatInput = view!.container.querySelector<HTMLTextAreaElement>('textarea[placeholder*="Message group"]');
     expect(chatInput).toBeTruthy();
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(chatInput, '@helper Check test coverage');
       chatInput!.dispatchEvent(new Event('input', { bubbles: true }));
     });
@@ -373,18 +373,26 @@ describe('ModeBar placement & GroupWorkspace interactions', () => {
       );
     });
 
-    // Messages start collapsed as compact clickable tab rows
+    // Messages start collapsed as compact clickable tab rows; agent reply folds into collapsed AI Discussion drawer
     const handoffTab = view!.container.querySelector<HTMLButtonElement>(
       '[data-testid="group-msg-tab-gmsg_h1"]',
     );
-    const replyTab = view!.container.querySelector<HTMLButtonElement>(
-      '[data-testid="group-msg-tab-gmsg_a1"]',
+    const aiDiscussionToggle = view!.container.querySelector<HTMLButtonElement>(
+      '[data-testid="ai-discussion-toggle-gmsg_h1"]',
     );
     expect(handoffTab).toBeTruthy();
-    expect(replyTab).toBeTruthy();
+    expect(aiDiscussionToggle).toBeTruthy();
     expect(handoffTab!.getAttribute('aria-expanded')).toBe('false');
+    expect(aiDiscussionToggle!.getAttribute('aria-expanded')).toBe('false');
+    expect(aiDiscussionToggle!.textContent).toContain('AI Discussion (1 reply)');
     expect(view!.container.textContent).toContain('I finished step 1 through step 12 cleanly.');
     expect(view!.container.textContent).not.toContain('Handoff Result');
+
+    // Expand AI Discussion sub-thread inline
+    await act(async () => {
+      aiDiscussionToggle!.click();
+    });
+    expect(aiDiscussionToggle!.getAttribute('aria-expanded')).toBe('true');
 
     // Click handoff tab to expand inline
     await act(async () => {
@@ -427,12 +435,13 @@ describe('ModeBar placement & GroupWorkspace interactions', () => {
     });
     expect(view!.container.querySelector('[role="dialog"][aria-label="Message Reader"]')).toBeNull();
 
+    // Focus Mode is now enabled by default (button offers toggling to Compact and back)
     const focusToggle = view!.container.querySelector<HTMLButtonElement>('[data-testid="group-focus-toggle"]');
-    expect(focusToggle?.textContent).toContain('Focus Mode');
+    expect(focusToggle?.textContent).toContain('Compact');
     await act(async () => {
       focusToggle!.click();
     });
-    expect(focusToggle?.textContent).toContain('Compact');
+    expect(focusToggle?.textContent).toContain('Focus Mode');
   });
 
   it('supports Expand All / Collapse All, message filters, search, inline Report, and Reports Ban & Rotate Key', async () => {

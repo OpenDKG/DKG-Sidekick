@@ -31,6 +31,7 @@ import {
 } from '@dkg-mini/shared';
 import type { WikiPromoteResponse } from '../../lib/api';
 import { openExternalUrl } from '../../lib/tauri';
+import { daemonApi } from '../../lib/api';
 import { isLightSurfaceTheme, SPRING_COZY } from '../../lib/theme';
 import { UiThemeContext, useResolvedModeTheme } from '../../lib/customizationContext';
 import { playClickTick, playSuccessChime } from '../../lib/sound';
@@ -500,6 +501,7 @@ function DkgWikiPopover({
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 140, left: 48 });
   const [promoting, setPromoting] = useState(false);
+  const [wikiActionBusy, setWikiActionBusy] = useState<'launch' | 'install' | null>(null);
   const [promoteFeedback, setPromoteFeedback] = useState<{
     ok: boolean;
     text: string;
@@ -546,7 +548,6 @@ function DkgWikiPopover({
   if (typeof document === 'undefined') return null;
 
   const wikiUrl = wikiStatus?.url ?? 'http://127.0.0.1:3929';
-  const repoUrl = wikiStatus?.repoUrl ?? 'https://github.com/OpenDKG/DKG-Wiki';
   const reachable = Boolean(wikiStatus?.reachable);
 
   const handlePromote = async () => {
@@ -598,6 +599,47 @@ function DkgWikiPopover({
       });
     } finally {
       setSavingConfig(false);
+    }
+  };
+
+  const handleOpenWikiSmart = async () => {
+    if (wikiActionBusy) return;
+    if (reachable || !daemonOnline) {
+      void openExternalUrl(wikiUrl);
+      return;
+    }
+    setWikiActionBusy('launch');
+    setPromoteFeedback(null);
+    try {
+      const res = await daemonApi.launchWiki();
+      setPromoteFeedback({ ok: res.ok, text: res.message });
+      if (res.ok) {
+        void openExternalUrl(res.url || wikiUrl);
+      }
+    } catch (err) {
+      setPromoteFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Could not launch DKG-Wiki.',
+      });
+    } finally {
+      setWikiActionBusy(null);
+    }
+  };
+
+  const handleInstallWiki = async () => {
+    if (wikiActionBusy || !daemonOnline) return;
+    setWikiActionBusy('install');
+    setPromoteFeedback(null);
+    try {
+      const res = await daemonApi.installWiki();
+      setPromoteFeedback({ ok: res.ok, text: res.message });
+    } catch (err) {
+      setPromoteFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Auto-install failed.',
+      });
+    } finally {
+      setWikiActionBusy(null);
     }
   };
 
@@ -659,15 +701,20 @@ function DkgWikiPopover({
           {!reachable && (
             <div className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2">
               <p className="text-[10px] leading-relaxed text-slate-300">
-                Fast mode here · Advanced team wiki in OpenDKG/DKG-Wiki
+                Fast mode here · Auto-start or 1-click install local DKG-Wiki
               </p>
               <button
                 type="button"
-                onClick={() => void openExternalUrl(repoUrl)}
-                className="mt-1.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.06] py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/[0.12]"
+                disabled={!daemonOnline || wikiActionBusy !== null}
+                onClick={() => void handleInstallWiki()}
+                className="mt-1.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.08] py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/[0.14] disabled:opacity-45"
               >
-                <ExternalLink size={11} />
-                <span>Open GitHub Repo</span>
+                <BookOpen size={11} />
+                <span>
+                  {wikiActionBusy === 'install'
+                    ? 'Installing DKG-Wiki…'
+                    : 'Install & Connect DKG-Wiki'}
+                </span>
               </button>
             </div>
           )}
@@ -675,12 +722,17 @@ function DkgWikiPopover({
           <div className="mt-2 space-y-1.5">
             <button
               type="button"
-              onClick={() => void openExternalUrl(wikiUrl)}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold text-slate-950 transition hover:brightness-110"
+              disabled={wikiActionBusy !== null}
+              onClick={() => void handleOpenWikiSmart()}
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
               style={{ backgroundColor: accentHex }}
             >
               <ExternalLink size={12} />
-              <span>Open DKG-Wiki (Advanced Mode)</span>
+              <span>
+                {wikiActionBusy === 'launch'
+                  ? 'Starting DKG-Wiki…'
+                  : 'Open DKG-Wiki (Auto-Start)'}
+              </span>
             </button>
 
             <button

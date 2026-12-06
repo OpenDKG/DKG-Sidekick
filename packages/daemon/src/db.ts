@@ -813,6 +813,10 @@ export class DaemonStore {
         body TEXT NOT NULL,
         image_url TEXT,
         image_name TEXT,
+        attachment_url TEXT,
+        attachment_name TEXT,
+        attachment_mime TEXT,
+        attachment_size INTEGER,
         reactions_json TEXT,
         kind TEXT NOT NULL DEFAULT 'chat',
         reply_to_message_id TEXT,
@@ -995,6 +999,18 @@ export class DaemonStore {
     }
     if (!groupMsgCols.some((c) => String(c.name) === 'reactions_json')) {
       this.db.exec(`ALTER TABLE group_messages ADD COLUMN reactions_json TEXT;`);
+    }
+    if (!groupMsgCols.some((c) => String(c.name) === 'attachment_url')) {
+      this.db.exec(`ALTER TABLE group_messages ADD COLUMN attachment_url TEXT;`);
+    }
+    if (!groupMsgCols.some((c) => String(c.name) === 'attachment_name')) {
+      this.db.exec(`ALTER TABLE group_messages ADD COLUMN attachment_name TEXT;`);
+    }
+    if (!groupMsgCols.some((c) => String(c.name) === 'attachment_mime')) {
+      this.db.exec(`ALTER TABLE group_messages ADD COLUMN attachment_mime TEXT;`);
+    }
+    if (!groupMsgCols.some((c) => String(c.name) === 'attachment_size')) {
+      this.db.exec(`ALTER TABLE group_messages ADD COLUMN attachment_size INTEGER;`);
     }
 
     this.db.exec(`
@@ -2556,6 +2572,18 @@ export class DaemonStore {
       body: String(row.body),
       ...(typeof row.image_url === 'string' && row.image_url ? { imageUrl: row.image_url } : {}),
       ...(typeof row.image_name === 'string' && row.image_name ? { imageName: row.image_name } : {}),
+      ...(typeof row.attachment_url === 'string' && row.attachment_url
+        ? { attachmentUrl: row.attachment_url }
+        : {}),
+      ...(typeof row.attachment_name === 'string' && row.attachment_name
+        ? { attachmentName: row.attachment_name }
+        : {}),
+      ...(typeof row.attachment_mime === 'string' && row.attachment_mime
+        ? { attachmentMime: row.attachment_mime }
+        : {}),
+      ...(typeof row.attachment_size === 'number' && Number.isFinite(row.attachment_size)
+        ? { attachmentSize: row.attachment_size }
+        : {}),
       ...(reactions && Object.keys(reactions).length > 0 ? { reactions } : {}),
       kind: (row.kind ? String(row.kind) : 'chat') as GroupMessageKind,
       ...(row.reply_to_message_id ? { replyToMessageId: String(row.reply_to_message_id) } : {}),
@@ -3424,6 +3452,10 @@ export class DaemonStore {
       body: string;
       imageUrl?: string;
       imageName?: string;
+      attachmentUrl?: string;
+      attachmentName?: string;
+      attachmentMime?: string;
+      attachmentSize?: number;
       kind?: GroupMessageKind;
       replyToMessageId?: string;
       handoffItemId?: string;
@@ -3446,8 +3478,8 @@ export class DaemonStore {
     this.db
       .prepare(
         `INSERT INTO group_messages
-         (id, group_id, sender_actor_id, sender_handle, sender_display_name, sender_kind, body, image_url, image_name, kind, reply_to_message_id, handoff_item_id, pinned, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+         (id, group_id, sender_actor_id, sender_handle, sender_display_name, sender_kind, body, image_url, image_name, attachment_url, attachment_name, attachment_mime, attachment_size, kind, reply_to_message_id, handoff_item_id, pinned, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
       )
       .run(
         id,
@@ -3459,6 +3491,10 @@ export class DaemonStore {
         input.body,
         input.imageUrl ?? null,
         input.imageName ?? null,
+        input.attachmentUrl ?? null,
+        input.attachmentName ?? null,
+        input.attachmentMime ?? null,
+        input.attachmentSize ?? null,
         kind,
         input.replyToMessageId ?? null,
         input.handoffItemId ?? null,

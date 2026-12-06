@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { WorkspaceItem } from '@dkg-mini/shared';
 import type { DaemonStore } from './db.js';
 import { isHttpsOrLoopbackUrl } from './access-control.js';
@@ -143,8 +147,11 @@ export class DkgWikiBridge {
   private readonly fetchFn: typeof fetch;
   private readonly vault: LocalSecretVault;
 
+  private readonly dataDir: string;
+
   constructor(options: DkgWikiBridgeOptions) {
     this.store = options.store;
+    this.dataDir = options.dataDir;
     this.defaultUrl = (options.defaultUrl ?? DEFAULT_DKG_WIKI_URL).replace(/\/+$/, '');
     this.fetchFn = options.fetchFn ?? fetch;
     this.vault = options.vault ?? new LocalSecretVault(options.dataDir);
@@ -562,6 +569,178 @@ export class DkgWikiBridge {
       };
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  /** Locate a locally installed DKG-Wiki desktop binary or workspace server. */
+  private findLocalWikiInstall(): { kind: 'binary' | 'node'; path: string; cwd?: string } | null {
+    const home = os.homedir();
+    const localAppData = process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local');
+    const programFiles = process.env.ProgramFiles ?? 'C:\\Program Files';
+    const binaryCandidates =
+      process.platform === 'win32'
+        ? [
+            path.join(localAppData, 'DKG-Wiki', 'dkg-wiki.exe'),
+            path.join(localAppData, 'Programs', 'DKG-Wiki', 'dkg-wiki.exe'),
+            path.join(programFiles, 'DKG-Wiki', 'dkg-wiki.exe'),
+          ]
+        : process.platform === 'darwin'
+          ? ['/Applications/DKG-Wiki.app/Contents/MacOS/dkg-wiki', path.join(home, 'Applications', 'DKG-Wiki.app', 'Contents', 'MacOS', 'dkg-wiki')]
+          : [path.join(home, '.local', 'bin', 'dkg-wiki'), '/usr/local/bin/dkg-wiki'];
+
+    for (const candidate of binaryCandidates) {
+      if (fs.existsSync(candidate)) {
+        return { kind: 'binary', path: candidate, cwd: path.dirname(candidate) };
+      }
+    }
+
+    const nodeDirs = [
+      path.join(home, '.dkg-wiki'),
+      path.resolve(process.cwd(), '..', 'DKG Wikijs'),
+      path.resolve(process.cwd(), '..', 'DKG-Wiki'),
+    ];
+    for (const dir of nodeDirs) {
+      const serverEntry = path.join(dir, 'packages', 'server', 'dist', 'index.js');
+      if (fs.existsSync(serverEntry)) {
+        return { kind: 'node', path: serverEntry, cwd: dir };
+      }
+    }
+    return null;
+  }
+
+  /** Auto-start locally installed DKG-Wiki if not running yet, then poll until reachable. */
+  public async launchLocalWiki(): Promise<{
+    ok: boolean;
+    launched: boolean;
+    installed: boolean;
+    url: string;
+    message: string;
+  }> {
+    const url = this.getConfiguredUrl();
+    const current = await this.getStatus();
+    if (current.reachable) {
+      return { ok: true, launched: false, installed: true, url, message: 'DKG-Wiki is already running.' };
+    }
+
+    const found = this.findLocalWikiInstall();
+    if (!found) {
+      return {
+        ok: false,
+        launched: false,
+        installed: false,
+        url,
+        message: 'DKG-Wiki is not installed locally. Click Install & Connect to set it up automatically.',
+      };
+    }
+
+    try {
+      const child =
+        found.kind === 'binary'
+          ? spawn(found.path, [], { cwd: found.cwd, detached: true, stdio: 'ignore' })
+          : spawn(process.execPath, [found.path], { cwd: found.cwd, detached: true, stdio: 'ignore' });
+      child.unref();
+    } catch (err) {
+      return {
+        ok: false,
+        launched: false,
+        installed: true,
+        url,
+        message: `Failed to start DKG-Wiki: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+
+    for (let i = 0; i < 16; i += 1) {
+      await new Promise((r) => setTimeout(r, 500));
+      const check = await this.getStatus();
+      if (check.reachable) {
+        return { ok: true, launched: true, installed: true, url, message: 'DKG-Wiki started and connected.' };
+      }
+    }
+
+    return {
+      ok: true,
+      launched: true,
+      installed: true,
+      url,
+      message: 'DKG-Wiki is starting up — opening now.',
+    };
+  }
+
+  /** Download the latest OS-native DKG-Wiki release from GitHub and run the installer automatically. */
+  public async installAndLaunchWiki(): Promise<{
+    ok: boolean;
+    url: string;
+    downloadedPath?: string;
+    message: string;
+  }> {
+    const url = this.getConfiguredUrl();
+    const existing = await this.launchLocalWiki();
+    if (existing.ok) {
+      return { ok: true, url, message: existing.message };
+    }
+
+    try {
+      const relRes = await this.fetchFn(
+        'https://api.github.com/repos/OpenDKG/DKG-Wiki/releases/latest',
+        { headers: { accept: 'application/vnd.github+json', 'user-agent': 'DKG-Sidekick/1.5' } },
+      );
+      if (!relRes.ok) {
+        return {
+          ok: false,
+          url,
+          message: `No published DKG-Wiki release found yet (HTTP ${relRes.status}).`,
+        };
+      }
+      const rel = (await relRes.json()) as {
+        assets?: Array<{ name: string; browser_download_url: string }>;
+      };
+      const assets = rel.assets ?? [];
+      const matcher =
+        process.platform === 'win32'
+          ? (n: string) => /setup\.exe$|\.msi$|\.exe$/i.test(n)
+          : process.platform === 'darwin'
+            ? (n: string) => /\.dmg$/i.test(n)
+            : (n: string) => /\.AppImage$|\.deb$/i.test(n);
+      const asset = assets.find((a) => matcher(a.name));
+      if (!asset) {
+        return {
+          ok: false,
+          url,
+          message: `No installer asset found for ${process.platform} in latest DKG-Wiki release.`,
+        };
+      }
+
+      const dlDir = path.join(this.dataDir, 'downloads');
+      fs.mkdirSync(dlDir, { recursive: true });
+      const dest = path.join(dlDir, path.basename(asset.name));
+      const binRes = await this.fetchFn(asset.browser_download_url);
+      if (!binRes.ok) {
+        return { ok: false, url, message: `Failed to download ${asset.name} (HTTP ${binRes.status}).` };
+      }
+      const buf = Buffer.from(await binRes.arrayBuffer());
+      fs.writeFileSync(dest, buf);
+
+      if (process.platform === 'win32') {
+        spawn('cmd', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore' }).unref();
+      } else if (process.platform === 'darwin') {
+        spawn('open', [dest], { detached: true, stdio: 'ignore' }).unref();
+      } else {
+        fs.chmodSync(dest, 0o755);
+        spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+      }
+
+      return {
+        ok: true,
+        url,
+        downloadedPath: dest,
+        message: `Downloaded & launched ${asset.name} — DKG-Wiki will connect automatically once installed.`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        url,
+        message: `DKG-Wiki auto-install failed: ${err instanceof Error ? err.message : String(err)}`,
+      };
     }
   }
 }

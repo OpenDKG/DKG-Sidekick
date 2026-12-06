@@ -1007,7 +1007,11 @@ export function MagicInput({
           onChange={(e) => {
             setText(e.target.value);
             onTypingChange(e.target.value.trim().length > 0);
+            const el = e.currentTarget;
+            el.style.height = 'auto';
+            el.style.height = `${Math.min(180, Math.max(44, el.scrollHeight))}px`;
           }}
+          style={{ minHeight: '44px', maxHeight: '180px' }}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);

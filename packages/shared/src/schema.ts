@@ -71,6 +71,7 @@ export const ChecklistStepSchema = z.object({
   done: z.boolean(),
   completedBy: z.string().optional(),
   completedAt: z.string().optional(),
+  workNote: z.string().max(1000).optional(),
 });
 export type ChecklistStep = z.infer<typeof ChecklistStepSchema>;
 
@@ -350,6 +351,10 @@ export const GroupMessageSchema = z.object({
   body: z.string().max(16000),
   imageUrl: z.string().max(480_000).optional(),
   imageName: z.string().max(120).optional(),
+  attachmentUrl: z.string().max(14_500_000).optional(),
+  attachmentName: z.string().max(160).optional(),
+  attachmentMime: z.string().max(120).optional(),
+  attachmentSize: z.number().int().min(0).max(11_000_000).optional(),
   reactions: z.record(z.string(), z.array(z.string())).optional(),
   kind: GroupMessageKindSchema.default('chat'),
   replyToMessageId: z.string().optional(),

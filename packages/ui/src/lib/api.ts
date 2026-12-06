@@ -1114,6 +1114,16 @@ export const daemonApi = {
     }),
 
   getWikiStatus: () => apiFetch<DkgWikiStatus>('/api/wiki/status'),
+  launchWiki: () =>
+    apiFetch<{ ok: boolean; launched: boolean; installed: boolean; url: string; message: string }>(
+      '/api/wiki/launch',
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
+  installWiki: () =>
+    apiFetch<{ ok: boolean; url: string; downloadedPath?: string; message: string }>(
+      '/api/wiki/install',
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
 
   updateWikiSettings: (payload: { url?: string; token?: string; clearToken?: boolean }) =>
     apiFetch<DkgWikiStatus>('/api/wiki/settings', {

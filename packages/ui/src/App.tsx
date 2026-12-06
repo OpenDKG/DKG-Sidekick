@@ -3344,7 +3344,7 @@ export function App() {
                       handleStopScreenRecording();
                     }
                     setCapturePillMode('idle');
-                    if (isTauriRuntime()) void setTauriPillSize(76, 128);
+                    if (isTauriRuntime()) void setTauriPillSize(78, 144);
                   }}
                   onExpand={expandPanel}
                   onToggleMicro={minimizeToMicro}
@@ -3438,7 +3438,7 @@ export function App() {
                   blackboxHealthState={servicesHealth?.blackbox.state}
                   dkgHealthState={servicesHealth?.dkg.state}
                   wikiStatus={wikiStatus}
-                  appVersion="1.4.0"
+                  appVersion="1.5.0"
                   hasUpdateAvailable={Boolean(
                     updateStatus?.updateAvailable && !updateStatus?.isDismissed,
                   )}
@@ -4177,6 +4177,10 @@ export function App() {
                           onFocusHandoff={(itemId) => {
                             setFocusedItemId(itemId);
                             setActiveMode('handoff');
+                          }}
+                          onSendToHandoff={(text) => {
+                            setActiveMode('handoff');
+                            setInjectedDraft({ text, nonce: Date.now() });
                           }}
                         />
                       )}

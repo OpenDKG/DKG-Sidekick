@@ -770,11 +770,21 @@ export const SendGroupMessageRequestSchema = z
       })
       .optional(),
     imageName: z.string().trim().max(120).optional(),
+    attachmentUrl: z
+      .string()
+      .max(14_500_000)
+      .refine((v) => /^data:[^;]+;base64,/.test(v), {
+        message: 'attachmentUrl must be a base64 data URL',
+      })
+      .optional(),
+    attachmentName: z.string().trim().max(160).optional(),
+    attachmentMime: z.string().trim().max(120).optional(),
+    attachmentSize: z.number().int().min(0).max(10_500_000).optional(),
     replyToMessageId: z.string().min(1).optional(),
     triggerAgents: z.boolean().optional(),
   })
-  .refine((v) => v.body.length > 0 || Boolean(v.imageUrl), {
-    message: 'Message must include text or an image',
+  .refine((v) => v.body.length > 0 || Boolean(v.imageUrl) || Boolean(v.attachmentUrl), {
+    message: 'Message must include text or an attachment',
   });
 export type SendGroupMessageRequest = z.infer<typeof SendGroupMessageRequestSchema>;
 
@@ -794,6 +804,7 @@ export type GroupHandoffRequest = z.infer<typeof GroupHandoffRequestSchema>;
 export const GroupDiscussRequestSchema = z.object({
   topic: z.string().trim().max(500).optional(),
   maxTurns: z.number().int().min(1).max(6).optional(),
+  replyToMessageId: z.string().min(1).optional(),
 });
 export type GroupDiscussRequest = z.infer<typeof GroupDiscussRequestSchema>;
 

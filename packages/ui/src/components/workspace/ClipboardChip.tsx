@@ -5,12 +5,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Clipboard,
   History,
-  Languages,
   Send,
   ShieldCheck,
   Sparkles,
   StickyNote,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   isSensitiveClipboardText,
@@ -45,6 +45,7 @@ export function ClipboardChip({
 }: ClipboardChipProps) {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [filteredNotice, setFilteredNotice] = useState(false);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const lastSeenRef = useRef<string>('');
   const barRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -159,7 +160,8 @@ export function ClipboardChip({
   const safeHistory = history.filter((e) => !isSensitiveClipboardText(e.text));
   const hidden = filteredNotice || (history.length > 0 && safeHistory[0] !== history[0]);
   const latest = hidden ? undefined : safeHistory[0];
-  if (!latest && !hidden) return null;
+  const currentClipKey = hidden ? '__hidden_secret__' : latest?.text ?? null;
+  if (!currentClipKey || dismissedKey === currentClipKey) return null;
 
   return (
     <div
@@ -196,7 +198,7 @@ export function ClipboardChip({
               {/* Icon-only actions (#154): the clipboard text keeps the room. Labels stay in title and aria-label. */}
               <button
                 type="button"
-                title="Summarize clipboard"
+                title="Summarize copied text with AI"
                 aria-label="Summarize clipboard"
                 onClick={() => onQuickAction('summarize', latest.text)}
                 className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-lg bg-[var(--surface-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -205,16 +207,7 @@ export function ClipboardChip({
               </button>
               <button
                 type="button"
-                title="Translate clipboard"
-                aria-label="Translate clipboard"
-                onClick={() => onQuickAction('translate', latest.text)}
-                className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-lg bg-[var(--surface-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                <Languages size={10} />
-              </button>
-              <button
-                type="button"
-                title="Save as Sticky"
+                title="Save copied text as a Sticky note"
                 aria-label="Save as Sticky"
                 onClick={() => onQuickAction('sticky', latest.text)}
                 className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-lg bg-[var(--surface-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -223,7 +216,7 @@ export function ClipboardChip({
               </button>
               <button
                 type="button"
-                title="Insert into Magic Input"
+                title="Insert copied text into input"
                 aria-label="Insert into Magic Input"
                 onClick={() => onQuickAction('send', latest.text)}
                 className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-lg text-slate-950"
@@ -244,6 +237,20 @@ export function ClipboardChip({
           >
             <History size={11} />
             <span className="font-mono-axiom text-[9px]">{safeHistory.length}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="clipboard-dismiss-btn"
+            title="Dismiss until next copy (Ctrl+C)"
+            aria-label="Dismiss clipboard preview"
+            onClick={() => {
+              setPopoverOpen(false);
+              setDismissedKey(currentClipKey);
+            }}
+            className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-lg bg-[var(--surface-chip)] text-[var(--text-muted)] transition hover:bg-white/15 hover:text-[var(--text-primary)]"
+          >
+            <X size={10} />
           </button>
         </div>
       </div>

@@ -98,7 +98,7 @@ export function EdgePill({
     if (capturePillMode !== 'idle') {
       void setTauriPillSize(148, 168);
     } else {
-      void setTauriPillSize(76, 128);
+      void setTauriPillSize(78, 144);
     }
   }, [capturePillMode, isMicro]);
 
@@ -485,7 +485,7 @@ export function EdgePill({
       exit={{ opacity: 0, x: isRight ? 18 : -18, scale: 0.92 }}
       whileHover={{ scale: 1.03, x: isRight ? -2 : 2 }}
       transition={SPRING_COZY}
-      className="relative inline-flex"
+      className="relative inline-flex pt-2 pb-1"
     >
       <motion.button
         type="button"
@@ -559,14 +559,14 @@ export function EdgePill({
             animate={{ scale: 1 }}
             transition={SPRING_COZY}
             className={cn(
-              'font-mono-axiom absolute -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold shadow-md',
+              'font-mono-axiom absolute -top-2 z-30 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold shadow-md',
               isRight ? '-left-1.5' : '-right-1.5',
             )}
             style={{
-              background: isLightSurface
-                ? `linear-gradient(135deg, ${modeTheme.accentHex}, ${modeTheme.secondaryHex})`
-                : 'var(--send-btn-bg, #f1f5f9)',
-              color: isLightSurface ? '#ffffff' : 'var(--send-btn-text, #0f172a)',
+              background: '#10b981',
+              color: '#ffffff',
+              border: '1px solid rgba(255, 255, 255, 0.28)',
+              boxShadow: '0 0 10px rgba(16, 185, 129, 0.5)',
             }}
           >
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -633,7 +633,7 @@ export function EdgePill({
             clearHoverTimer();
             onToggleMicro();
           }}
-          className="absolute top-2.5 right-2 z-20 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-[10px] leading-none text-[var(--text-secondary)] transition hover:bg-white/25 hover:text-[var(--text-primary)]"
+          className="absolute top-4.5 right-2 z-20 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-[10px] leading-none text-[var(--text-secondary)] transition hover:bg-white/25 hover:text-[var(--text-primary)]"
         >
           •
         </button>
