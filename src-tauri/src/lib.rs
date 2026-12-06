@@ -454,13 +454,14 @@ fn apply_window_geometry(
             .and_then(|s| s.ui_scale.lock().ok().map(|g| *g))
             .unwrap_or(DEFAULT_UI_SCALE)
             .clamp(0.9, 1.35);
-        target_w = (596.0 * ui_scale).round();
+        target_w = (580.0 * ui_scale).round();
         if let Some(monitor) = target_monitor.as_ref() {
             let scale = monitor.scale_factor().max(0.5);
             let wa = monitor.work_area();
             let max_w = ((wa.size.width as f64 / scale) * 0.45).floor().max(460.0);
             target_w = target_w.min(max_w);
-            target_h = ((wa.size.height as f64 / scale) - 16.0).floor().max(560.0);
+            // Full monitor work-area height from top edge straight down to the taskbar.
+            target_h = (wa.size.height as f64 / scale).floor().max(560.0);
         }
     }
 
@@ -492,25 +493,39 @@ fn apply_window_geometry(
         let phys_w = (target_w * scale).round() as i32;
         let phys_h = (target_h * scale).round() as i32;
 
-        let (x, y) = match (!snapped, custom_pos) {
-            (true, Some((cx, cy))) => clamp_to_work_area(cx, cy, phys_w, phys_h, &monitor),
-            _ => {
-                let work_area = monitor.work_area();
-                let wa_x = work_area.position.x;
-                let wa_y = work_area.position.y;
-                let wa_w = work_area.size.width as i32;
-                let wa_h = work_area.size.height as i32;
-                let margin_x = (EDGE_MARGIN_LOGICAL * scale).round() as i32;
+        let (x, y) = if mode == "sidebar" {
+            // Always pin flush to the docked screen edge from top edge (wa_y) down to the taskbar.
+            let work_area = monitor.work_area();
+            let wa_x = work_area.position.x;
+            let wa_y = work_area.position.y;
+            let wa_w = work_area.size.width as i32;
+            let edge_x = if dock_side == "left" {
+                wa_x
+            } else {
+                wa_x + wa_w - phys_w
+            };
+            clamp_to_work_area(edge_x, wa_y, phys_w, phys_h, &monitor)
+        } else {
+            match (!snapped, custom_pos) {
+                (true, Some((cx, cy))) => clamp_to_work_area(cx, cy, phys_w, phys_h, &monitor),
+                _ => {
+                    let work_area = monitor.work_area();
+                    let wa_x = work_area.position.x;
+                    let wa_y = work_area.position.y;
+                    let wa_w = work_area.size.width as i32;
+                    let wa_h = work_area.size.height as i32;
+                    let margin_x = (EDGE_MARGIN_LOGICAL * scale).round() as i32;
 
-                let edge_x = if dock_side == "left" {
-                    wa_x + margin_x
-                } else {
-                    wa_x + wa_w - phys_w - margin_x
-                };
-                let ratio = sanitize_anchor_y_ratio(anchor_y_ratio);
-                let anchored_y =
-                    wa_y + (((wa_h - phys_h).max(0) as f64) * ratio).round() as i32;
-                clamp_to_work_area(edge_x, anchored_y, phys_w, phys_h, &monitor)
+                    let edge_x = if dock_side == "left" {
+                        wa_x + margin_x
+                    } else {
+                        wa_x + wa_w - phys_w - margin_x
+                    };
+                    let ratio = sanitize_anchor_y_ratio(anchor_y_ratio);
+                    let anchored_y =
+                        wa_y + (((wa_h - phys_h).max(0) as f64) * ratio).round() as i32;
+                    clamp_to_work_area(edge_x, anchored_y, phys_w, phys_h, &monitor)
+                }
             }
         };
 

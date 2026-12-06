@@ -469,13 +469,7 @@ export function App() {
   const isFullHeightSidebar = windowMode === 'sidebar';
   const expanded = windowMode === 'expanded' || windowMode === 'sidebar';
   const handleToggleSidebarHeight = useCallback(() => {
-    setWindowMode((cur) => {
-      const next: WindowDisplayMode = cur === 'sidebar' ? 'expanded' : 'sidebar';
-      if (isTauriRuntime()) {
-        void setTauriWindowMode(next);
-      }
-      return next;
-    });
+    setWindowMode((cur) => (cur === 'sidebar' ? 'expanded' : 'sidebar'));
   }, []);
 
   // Nothing animates and no view clock ticks while the page or the app window is hidden.
@@ -736,27 +730,28 @@ export function App() {
     let safetyTimer: ReturnType<typeof setTimeout> | null = null;
 
     if (windowMode === 'expanded' || windowMode === 'sidebar') {
+      const targetExpandedMode = windowMode;
       expandResyncAttemptsRef.current = 0;
       if (isExpandedGeometryUndersized(window.innerWidth, window.innerHeight)) {
         setTauriExpandedReady(false);
       }
       // Fallback: never keep the panel unmounted forever if the native resize stalls.
       safetyTimer = setTimeout(() => {
-        if (!cancelled && windowModeRef.current === 'expanded') {
+        if (!cancelled && windowModeRef.current === targetExpandedMode) {
           setTauriExpandedReady(true);
         }
       }, 450);
       void (async () => {
-        let geom = await setTauriWindowMode('expanded', dockSide);
+        let geom = await setTauriWindowMode(targetExpandedMode, dockSide);
         if (
           !cancelled &&
-          windowModeRef.current === 'expanded' &&
+          windowModeRef.current === targetExpandedMode &&
           geom &&
           isExpandedGeometryUndersized(geom.width, geom.height)
         ) {
-          geom = await setTauriWindowMode('expanded', dockSide);
+          geom = await setTauriWindowMode(targetExpandedMode, dockSide);
         }
-        if (!cancelled && windowModeRef.current === 'expanded') {
+        if (!cancelled && windowModeRef.current === targetExpandedMode) {
           if (safetyTimer) {
             clearTimeout(safetyTimer);
             safetyTimer = null;
@@ -3228,17 +3223,19 @@ export function App() {
           isFullScreenMobile
             ? 'items-stretch justify-stretch'
             : inTauri
-              ? 'items-center justify-center p-1.5'
+              ? isFullHeightSidebar
+                ? 'items-stretch justify-stretch p-0'
+                : 'items-center justify-center p-1.5'
               : cn(
-                  'items-center p-3',
+                  isFullHeightSidebar ? 'items-stretch p-0' : 'items-center p-3',
                   dockSide === 'right' ? 'justify-end' : 'justify-start',
                 ),
         )}
       >
         <div
-          className={isFullScreenMobile ? 'h-full w-full min-w-0' : undefined}
+          className={isFullScreenMobile || isFullHeightSidebar ? 'h-full w-full min-w-0' : undefined}
           style={
-            !inTauri && !isFullScreenMobile
+            !inTauri && !isFullScreenMobile && !isFullHeightSidebar
               ? { transform: `translate(${previewOffset.x}px, ${previewOffset.y}px)` }
               : undefined
           }
@@ -3369,7 +3366,19 @@ export function App() {
                   isFullScreenMobile
                     ? 'h-full w-full rounded-none'
                     : isFullHeightSidebar
-                      ? 'h-[calc(100vh-16px)] w-[580px] max-w-[calc(100vw-16px)] rounded-[28px]'
+                      ? cn(
+                          'h-full w-full',
+                          inTauri
+                            ? dockSide === 'right'
+                              ? 'rounded-l-[22px] rounded-r-none'
+                              : 'rounded-r-[22px] rounded-l-none'
+                            : cn(
+                                'ml-auto w-[580px] max-w-full',
+                                dockSide === 'right'
+                                  ? 'rounded-l-[22px] rounded-r-none'
+                                  : 'mr-auto ml-0 rounded-r-[22px] rounded-l-none',
+                              ),
+                        )
                       : 'h-[668px] max-h-[calc(100vh-14px)] w-[460px] max-w-[calc(100vw-14px)] rounded-[28px]',
                 )}
                 style={
