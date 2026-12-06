@@ -3818,23 +3818,31 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
 
     if (options.startSchedulers !== false) {
       scheduler.start();
-      dkg.startPolling();
-      dkg.checkStatus().catch((err: unknown) => {
-        console.error(`[dkg-mini/daemon] initial DKG status check failed: ${String(err)}`);
-      });
-      // #219: boots the node only when the owner enabled it AND it is installed, unless
-      // the desktop sidecar explicitly requests automatic first-run bootstrap via env.
-      const autoBootstrapUnset =
-        process.env.DKG_MINI_AUTO_BOOTSTRAP_DKG === '1' &&
-        store.getSetting('managedDkgNodeEnabled') == null;
-      const bootstrapPromise = autoBootstrapUnset
-        ? managedDkgNode.installAndStart()
-        : managedDkgNode.autoStartIfEnabled();
-      void bootstrapPromise.catch((err: unknown) => {
-        console.error(
-          `[dkg-mini/daemon] managed DKG node auto-start failed: ${String(err)}`,
-        );
-      });
+      const initialTransportMode = resolveDkgTransportMode();
+      if (initialTransportMode === 'cloud-relay') {
+        void relayAdapter.checkHealth().catch((err: unknown) => {
+          console.error(`[dkg-mini/daemon] initial Cloud Relay health check failed: ${String(err)}`);
+        });
+      } else {
+        dkg.startPolling();
+        dkg.checkStatus().catch((err: unknown) => {
+          console.error(`[dkg-mini/daemon] initial DKG status check failed: ${String(err)}`);
+        });
+        if (initialTransportMode === 'local-node') {
+          // Only bootstrap/auto-start the local managed DKG node when explicitly in local-node mode.
+          const autoBootstrapUnset =
+            process.env.DKG_MINI_AUTO_BOOTSTRAP_DKG === '1' &&
+            store.getSetting('managedDkgNodeEnabled') == null;
+          const bootstrapPromise = autoBootstrapUnset
+            ? managedDkgNode.installAndStart()
+            : managedDkgNode.autoStartIfEnabled();
+          void bootstrapPromise.catch((err: unknown) => {
+            console.error(
+              `[dkg-mini/daemon] managed DKG node auto-start failed: ${String(err)}`,
+            );
+          });
+        }
+      }
       healthSupervisor.start();
     }
 
