@@ -427,6 +427,8 @@ export function GroupWorkspace({
   }, [isCompactMode]);
   const [expandedMsgIds, setExpandedMsgIds] = useState<Record<string, boolean>>({});
   const [expandedSessionIds, setExpandedSessionIds] = useState<Record<string, boolean>>({});
+  const [newMsgIds, setNewMsgIds] = useState<Record<string, boolean>>({});
+  const knownMsgIdsRef = useRef<Set<string>>(new Set());
   const sessionClustersRef = useRef<ChatSessionCluster[]>([]);
   const [fullBodyIds, setFullBodyIds] = useState<Record<string, boolean>>({});
   const [msgSearch, setMsgSearch] = useState('');
@@ -731,13 +733,32 @@ export function GroupWorkspace({
     if (switchedGroup && visibleMessages.length > 0) {
       lastScrolledGroupIdRef.current = activeGroupKey;
       lastSeenMessageIdRef.current = newestVisibleMsgId;
+      knownMsgIdsRef.current = new Set(visibleMessages.map((m) => m.id));
+      setNewMsgIds({});
       const raf = window.requestAnimationFrame(() => scrollMessagesToBottom(false));
       return () => window.cancelAnimationFrame(raf);
     }
 
     if (hasNewMessage) {
       lastSeenMessageIdRef.current = newestVisibleMsgId;
+      const incoming = visibleMessages.filter(
+        (m) =>
+          m.kind !== 'system' &&
+          m.senderActorId !== selfIdentity.actorId &&
+          !knownMsgIdsRef.current.has(m.id),
+      );
+      if (incoming.length > 0) {
+        setNewMsgIds((prev) => {
+          const next = { ...prev };
+          for (const m of incoming) next[m.id] = true;
+          return next;
+        });
+      }
+      for (const m of visibleMessages) knownMsgIdsRef.current.add(m.id);
       const sentByMe = newestVisibleSenderId === selfIdentity.actorId;
+      if (sentByMe) {
+        setNewMsgIds({});
+      }
       if (stickToBottomRef.current || sentByMe) {
         const raf = window.requestAnimationFrame(() => scrollMessagesToBottom(true));
         return () => window.cancelAnimationFrame(raf);
@@ -1949,6 +1970,10 @@ export function GroupWorkspace({
                     const canDeleteMsg =
                       msg.senderActorId === selfIdentity.actorId || isAdmin;
                     const collapsedSnippet = toCollapsedSnippet(displayBody, 96);
+                    const isNewMsg = Boolean(newMsgIds[msg.id]);
+                    const firstNewInCluster =
+                      isNewMsg &&
+                      cluster.messages.find((m) => Boolean(newMsgIds[m.id]))?.id === msg.id;
 
                     return (
                       <div
@@ -1961,10 +1986,21 @@ export function GroupWorkspace({
                           replyParent && !threadRootId && 'ml-2.5 pl-2 border-l border-teal-400/30',
                         )}
                       >
+                        {firstNewInCluster && (
+                          <div className="my-1.5 flex items-center gap-2">
+                            <div className="h-px flex-1 bg-emerald-400/35" />
+                            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.2 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+                              New
+                            </span>
+                            <div className="h-px flex-1 bg-emerald-400/35" />
+                          </div>
+                        )}
                         <div
                           className={cn(
                             'rounded-xl border border-white/[0.07] border-l-2 bg-white/[0.03] transition',
-                            accent.borderClass,
+                            isNewMsg
+                              ? 'border-l-emerald-400 bg-emerald-500/[0.07] border-emerald-400/25'
+                              : accent.borderClass,
                             highlightedMsgId === msg.id && 'ring-2 ring-teal-400/70 bg-teal-500/10',
                           )}
                         >
@@ -1973,12 +2009,19 @@ export function GroupWorkspace({
                             type="button"
                             data-testid={`group-msg-tab-${msg.id}`}
                             aria-expanded={isExpanded}
-                            onClick={() =>
+                            onClick={() => {
+                              if (isNewMsg) {
+                                setNewMsgIds((prev) => {
+                                  const next = { ...prev };
+                                  delete next[msg.id];
+                                  return next;
+                                });
+                              }
                               setExpandedMsgIds((prev) => ({
                                 ...prev,
                                 [msg.id]: !prev[msg.id],
-                              }))
-                            }
+                              }));
+                            }}
                             className="flex w-full cursor-pointer flex-col gap-1 px-2.5 py-2 text-left transition hover:bg-white/[0.04]"
                           >
                             <div className="flex w-full items-center justify-between gap-2">
@@ -1986,6 +2029,11 @@ export function GroupWorkspace({
                                 <span className={cn('truncate text-[11px] font-bold', accent.handleClass)}>
                                   {msg.senderHandle}
                                 </span>
+                                {isNewMsg && (
+                                  <span className="shrink-0 rounded-full bg-emerald-500/25 border border-emerald-400/45 px-1.5 py-0.2 text-[8px] font-bold uppercase tracking-wider text-emerald-200">
+                                    New
+                                  </span>
+                                )}
                                 {senderMember?.role === 'owner' && (
                                   <span className="shrink-0 rounded bg-amber-400/20 px-1 py-0.2 text-[8.5px] font-bold text-amber-300">
                                     Owner

@@ -121,7 +121,9 @@ export function ModeBar({
                       ? theme.accentHex
                       : 'currentColor'
                     : active
-                      ? 'var(--tab-active-text, #f8fafc)'
+                      ? surfaceTheme === 'obsidian'
+                        ? '#0b0d12'
+                        : '#f8fafc'
                       : hovered || running
                         ? theme.accentHex
                         : 'currentColor'
@@ -130,19 +132,22 @@ export function ModeBar({
               />
               {count > 0 && (
                 <span
-                  className="font-mono-axiom absolute -top-1.5 -right-3 rounded-full px-1 text-[8px] font-bold leading-3.5"
-                  style={{
-                    backgroundColor: active
-                      ? isLightSurface
-                        ? theme.accentHex
-                        : 'var(--tab-active-text, #f8fafc)'
-                      : 'rgba(255,255,255,0.09)',
-                    color: active
-                      ? isLightSurface
-                        ? '#090d16'
-                        : 'var(--surface-popover, #0b0d12)'
-                      : '#cbd5e1',
-                  }}
+                  data-testid={`mode-badge-${mode}`}
+                  className="font-mono-axiom absolute -top-1.5 -right-3 flex min-w-[15px] items-center justify-center rounded-full px-1 text-[8.5px] font-bold leading-3.5 shadow-sm"
+                  style={
+                    isLightSurface
+                      ? {
+                          backgroundColor: active ? theme.accentHex : '#0f766e',
+                          color: '#ffffff',
+                          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.22)',
+                        }
+                      : {
+                          backgroundColor: active ? '#10b981' : '#059669',
+                          color: '#ffffff',
+                          border: '1px solid rgba(255, 255, 255, 0.28)',
+                          boxShadow: '0 0 8px rgba(16, 185, 129, 0.55)',
+                        }
+                  }
                 >
                   {count > 99 ? '99' : count}
                 </span>

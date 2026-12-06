@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -31,8 +31,8 @@ import {
 } from '@dkg-mini/shared';
 import type { WikiPromoteResponse } from '../../lib/api';
 import { openExternalUrl } from '../../lib/tauri';
-import { SPRING_COZY } from '../../lib/theme';
-import { useResolvedModeTheme } from '../../lib/customizationContext';
+import { isLightSurfaceTheme, SPRING_COZY } from '../../lib/theme';
+import { UiThemeContext, useResolvedModeTheme } from '../../lib/customizationContext';
 import { playClickTick, playSuccessChime } from '../../lib/sound';
 import { cn } from '../../lib/cn';
 import {
@@ -96,6 +96,22 @@ export function CaptureMenuPopover({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 56, right: 16 });
   const theme = useResolvedModeTheme(activeMode, customization);
+  const surfaceTheme = useContext(UiThemeContext);
+  const isLight = isLightSurfaceTheme(surfaceTheme);
+  // Distinct, tasteful jewel-whisper palette per tool category so every tool has soul & instant recognition
+  const toolTone = {
+    cmd: isLight ? '#334155' : '#e2e8f0',
+    capture: isLight ? '#0284c7' : '#7dd3fc',
+    record: '#fb7185',
+    audio: isLight ? '#0d9488' : '#5eead4',
+    pip: isLight ? '#d97706' : '#fcd34d',
+    folder: isLight ? '#b45309' : '#fbbf24',
+    timer: isLight ? '#ea580c' : '#fdba74',
+    calc: isLight ? '#4f46e5' : '#a5b4fc',
+    clock: isLight ? '#2563eb' : '#93c5fd',
+    key: isLight ? '#059669' : '#6ee7b7',
+    wiki: isLight ? '#7c3aed' : '#c4b5fd',
+  };
   const isRecording = capturePillMode === 'recording';
 
   useLayoutEffect(() => {
@@ -821,6 +837,22 @@ export function CaptureSideRail({
   onPopoverOpenChange,
 }: CaptureSideRailProps) {
   const theme = useResolvedModeTheme(activeMode, customization);
+  const surfaceTheme = useContext(UiThemeContext);
+  const isLight = isLightSurfaceTheme(surfaceTheme);
+  // Distinct, tasteful jewel-whisper palette per tool category so every tool has soul & instant recognition
+  const toolTone = {
+    cmd: isLight ? '#334155' : '#e2e8f0',
+    capture: isLight ? '#0284c7' : '#7dd3fc',
+    record: '#fb7185',
+    audio: isLight ? '#0d9488' : '#5eead4',
+    pip: isLight ? '#d97706' : '#fcd34d',
+    folder: isLight ? '#b45309' : '#fbbf24',
+    timer: isLight ? '#ea580c' : '#fdba74',
+    calc: isLight ? '#4f46e5' : '#a5b4fc',
+    clock: isLight ? '#2563eb' : '#93c5fd',
+    key: isLight ? '#059669' : '#6ee7b7',
+    wiki: isLight ? '#7c3aed' : '#c4b5fd',
+  };
   const isRecording = capturePillMode === 'recording';
   const isScreenshotPill = capturePillMode === 'screenshot';
 
@@ -922,7 +954,7 @@ export function CaptureSideRail({
             className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
             style={{ color: 'var(--text-primary)' }}
           >
-            <SidekickCommandIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'cmd'} />
+            <SidekickCommandIcon size={14} color={toolTone.cmd} hovered={hoveredTool === 'cmd'} />
           </button>
         )}
 
@@ -937,9 +969,9 @@ export function CaptureSideRail({
           aria-label="Capture full screen PNG"
           title="Capture Full Screen (PNG)"
           className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
-          style={{ color: 'var(--text-secondary)' }}
+          style={{ color: toolTone.capture }}
         >
-          <SidekickScreenIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'screen'} />
+          <SidekickScreenIcon size={14} color={toolTone.capture} hovered={hoveredTool === 'screen'} />
         </button>
 
         <button
@@ -953,9 +985,9 @@ export function CaptureSideRail({
           aria-label="Select area screenshot"
           title="Select Area (Mouse Drag)"
           className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
-          style={{ color: 'var(--text-secondary)' }}
+          style={{ color: toolTone.capture }}
         >
-          <SidekickCropIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'crop'} />
+          <SidekickCropIcon size={14} color={toolTone.capture} hovered={hoveredTool === 'crop'} />
         </button>
 
         <div className="my-0.5 h-px w-4 shrink-0" style={{ background: 'var(--border-subtle)' }} />
@@ -1016,7 +1048,7 @@ export function CaptureSideRail({
         >
           <SidekickAudioIcon
             size={14}
-            color={includeAudio ? theme.accentHex : 'currentColor'}
+            color={includeAudio ? toolTone.audio : 'var(--text-muted)'}
             active={includeAudio}
             hovered={hoveredTool === 'audio'}
           />
@@ -1038,16 +1070,16 @@ export function CaptureSideRail({
           style={
             isScreenshotPill
               ? {
-                  borderColor: `${theme.accentHex}66`,
-                  background: theme.softTintRgba,
-                  color: theme.accentHex,
+                  borderColor: `${toolTone.pip}66`,
+                  background: `${toolTone.pip}1f`,
+                  color: toolTone.pip,
                 }
-              : { color: 'var(--text-secondary)' }
+              : { color: toolTone.pip }
           }
         >
           <SidekickPipIcon
             size={14}
-            color={isScreenshotPill ? theme.accentHex : 'currentColor'}
+            color={toolTone.pip}
             active={isScreenshotPill}
             hovered={hoveredTool === 'pip'}
           />
@@ -1064,9 +1096,9 @@ export function CaptureSideRail({
           aria-label="Open captures folder"
           title="Open Captures Folder"
           className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
-          style={{ color: 'var(--text-secondary)' }}
+          style={{ color: toolTone.folder }}
         >
-          <SidekickFolderIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'folder'} />
+          <SidekickFolderIcon size={14} color={toolTone.folder} hovered={hoveredTool === 'folder'} />
         </button>
 
         <div className="my-0.5 h-px w-4 shrink-0" style={{ background: 'var(--border-subtle)' }} />
@@ -1103,7 +1135,7 @@ export function CaptureSideRail({
         >
           <SidekickTimerIcon
             size={14}
-            color={timerOpen || timerRunning ? theme.accentHex : 'currentColor'}
+            color={toolTone.timer}
             active={timerRunning}
             hovered={hoveredTool === 'timer'}
             progress={timerTotalSec > 0 ? 1 - timerRemainingSec / timerTotalSec : 0}
@@ -1146,7 +1178,7 @@ export function CaptureSideRail({
         >
           <SidekickCalcIcon
             size={14}
-            color={calcOpen ? theme.accentHex : 'currentColor'}
+            color={toolTone.calc}
             active={calcOpen}
             hovered={hoveredTool === 'calc'}
           />
@@ -1180,7 +1212,7 @@ export function CaptureSideRail({
         >
           <SidekickWorldClockIcon
             size={14}
-            color={clockOpen ? theme.accentHex : 'currentColor'}
+            color={toolTone.clock}
             active={clockOpen}
             hovered={hoveredTool === 'clock'}
           />
@@ -1214,7 +1246,7 @@ export function CaptureSideRail({
         >
           <SidekickQuickKeyIcon
             size={14}
-            color={utilsOpen ? theme.accentHex : 'currentColor'}
+            color={toolTone.key}
             active={utilsOpen}
             hovered={hoveredTool === 'utils'}
           />
@@ -1248,7 +1280,7 @@ export function CaptureSideRail({
         >
           <SidekickWikiIcon
             size={14}
-            color={wikiOpen ? theme.accentHex : 'currentColor'}
+            color={toolTone.wiki}
             active={wikiOpen}
             hovered={hoveredTool === 'wiki'}
           />
