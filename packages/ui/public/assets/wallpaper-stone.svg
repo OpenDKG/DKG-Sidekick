@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Base honed Carrara / Pietra Grey marble slab -->
+    <linearGradient id="marble-base" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#dadcd8" />
+      <stop offset="34%" stop-color="#c6cbc5" />
+      <stop offset="68%" stop-color="#b0b6b0" />
+      <stop offset="100%" stop-color="#949c96" />
+    </linearGradient>
+
+    <!-- Diffused architectural skylight across honed stone -->
+    <radialGradient id="marble-light" cx="22%" cy="16%" r="58%">
+      <stop offset="0%" stop-color="#f2f3ef" stop-opacity="0.86" />
+      <stop offset="52%" stop-color="#d5d9d3" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#b8beb8" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Warm travertine mineral undertone -->
+    <radialGradient id="marble-warm" cx="78%" cy="26%" r="48%">
+      <stop offset="0%" stop-color="#dfd9ce" stop-opacity="0.56" />
+      <stop offset="56%" stop-color="#c0bbb0" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#9ea49e" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Deep basalt mineral depth -->
+    <radialGradient id="marble-shadow" cx="76%" cy="84%" r="56%">
+      <stop offset="0%" stop-color="#5d6662" stop-opacity="0.55" />
+      <stop offset="55%" stop-color="#7c8580" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#9ca39e" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Organic marble vein displacement filter (makes veins genuinely geological) -->
+    <filter id="marble-vein-warp" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.0085 0.014" numOctaves="4" seed="7" result="warpNoise" />
+      <feDisplacementMap in="SourceGraphic" in2="warpNoise" scale="88" xChannelSelector="R" yChannelSelector="G" result="warped" />
+      <feGaussianBlur in="warped" stdDeviation="3.2" />
+    </filter>
+
+    <!-- Crisp hairline mineral calcite fissure warp -->
+    <filter id="marble-crack-warp" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="5" seed="19" result="crackNoise" />
+      <feDisplacementMap in="SourceGraphic" in2="crackNoise" scale="62" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    <!-- Coarse natural limestone/granite cloudiness -->
+    <filter id="stone-cloud" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="4" seed="4" stitchTiles="stitch" result="cloud" />
+      <feColorMatrix type="saturate" values="0" in="cloud" result="grayCloud" />
+      <feComponentTransfer in="grayCloud">
+        <feFuncA type="linear" slope="0.14" />
+      </feComponentTransfer>
+    </filter>
+
+    <!-- Tactile fine stone & marble mineral grain -->
+    <filter id="stone-grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="4" seed="11" stitchTiles="stitch" result="noise" />
+      <feColorMatrix type="saturate" values="0" in="noise" result="grayNoise" />
+      <feComponentTransfer in="grayNoise">
+        <feFuncA type="linear" slope="0.20" />
+      </feComponentTransfer>
+    </filter>
+  </defs>
+
+  <!-- Base stone slab -->
+  <rect width="1920" height="1080" fill="url(#marble-base)" />
+  <rect width="1920" height="1080" fill="url(#marble-light)" />
+  <rect width="1920" height="1080" fill="url(#marble-warm)" />
+  <rect width="1920" height="1080" fill="url(#marble-shadow)" />
+
+  <!-- Organic cloudy mineral mottling -->
+  <rect width="1920" height="1080" filter="url(#stone-cloud)" style="mix-blend-mode: multiply;" />
+
+  <!-- Broad smoky marble veins (organic displaced mineral strata) -->
+  <g filter="url(#marble-vein-warp)" fill="none" stroke-linecap="round">
+    <path d="M-120 260 C 280 180, 620 420, 1080 280 C 1460 160, 1740 240, 2040 120" stroke="#646d68" stroke-opacity="0.34" stroke-width="34" />
+    <path d="M-80 680 C 360 540, 740 780, 1240 580 C 1580 440, 1820 510, 2040 420" stroke="#535c58" stroke-opacity="0.30" stroke-width="28" />
+    <path d="M180 1060 C 560 820, 960 920, 1420 740 C 1680 640, 1860 690, 2040 620" stroke="#47504c" stroke-opacity="0.26" stroke-width="24" />
+    <!-- Bright crystalline quartz bands beside dark veins -->
+    <path d="M-100 295 C 300 215, 640 455, 1100 315 C 1480 195, 1760 275, 2040 155" stroke="#f7f8f5" stroke-opacity="0.46" stroke-width="18" />
+    <path d="M-60 712 C 380 572, 760 812, 1260 612 C 1600 472, 1840 542, 2040 452" stroke="#f5f6f2" stroke-opacity="0.38" stroke-width="14" />
+  </g>
+
+  <!-- Fine jagged calcite & charcoal marble hairline fissures -->
+  <g filter="url(#marble-crack-warp)" fill="none" stroke-linecap="round">
+    <path d="M-60 250 C 320 195, 640 410, 1090 275 C 1470 160, 1745 235, 2020 115" stroke="#3c4440" stroke-opacity="0.42" stroke-width="2.4" />
+    <path d="M410 310 C 590 420, 760 460, 970 575 C 1180 690, 1340 735, 1520 880" stroke="#47504c" stroke-opacity="0.32" stroke-width="1.8" />
+    <path d="M-40 675 C 370 538, 750 778, 1250 578 C 1590 438, 1830 508, 2020 418" stroke="#3a423e" stroke-opacity="0.38" stroke-width="2.0" />
+    <path d="M880 120 C 1020 260, 1140 310, 1320 450 C 1490 580, 1620 690, 1810 860" stroke="#f8f9f6" stroke-opacity="0.52" stroke-width="1.8" />
+    <path d="M120 920 C 460 760, 820 850, 1260 680 C 1540 570, 1780 615, 2010 530" stroke="#363e3a" stroke-opacity="0.30" stroke-width="1.6" />
+  </g>
+
+  <!-- Crisp fine honed mineral stone grain across entire slab -->
+  <rect width="1920" height="1080" filter="url(#stone-grain)" style="mix-blend-mode: overlay;" />
+  <rect width="1920" height="1080" filter="url(#stone-grain)" opacity="0.55" style="mix-blend-mode: multiply;" />
+</svg>

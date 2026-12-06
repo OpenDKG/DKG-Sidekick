@@ -146,25 +146,75 @@ function darkenHex(hex: string, factor = 0.82): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
+export type SidekickSurfaceTheme = 'daylight' | 'stone' | 'platinum' | 'midnight';
+
+/**
+ * Rich jewel-tone counterparts of MODE_THEMES for light surfaces (Warm Paper, Mineral Marble,
+ * Brushed Platinum) so every icon, pill, and accent label hits strong contrast (>= 4.8:1)
+ * while Midnight Glass retains its luminous neon palette.
+ */
+const LIGHT_SURFACE_MODE_ACCENTS: Record<
+  WorkspaceMode,
+  { accentHex: string; secondaryHex: string }
+> = {
+  note: { accentHex: '#047857', secondaryHex: '#065f46' },
+  sticky: { accentHex: '#b45309', secondaryHex: '#92400e' },
+  reminder: { accentHex: '#0369a1', secondaryHex: '#075985' },
+  plan: { accentHex: '#6d28d9', secondaryHex: '#5b21b6' },
+  message: { accentHex: '#be185d', secondaryHex: '#9d174d' },
+  group: { accentHex: '#0f766e', secondaryHex: '#115e59' },
+  handoff: { accentHex: '#c2410c', secondaryHex: '#9a3412' },
+};
+
+function isLightThemeActive(): boolean {
+  if (typeof document === 'undefined') return false;
+  const t = document.documentElement.dataset.sidekickTheme;
+  return Boolean(t && t !== 'midnight');
+}
+
+function relativeLuminance(rgb: { r: number; g: number; b: number }): number {
+  return (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+}
+
 export function resolveModeTheme(
   mode: WorkspaceMode,
   customization?: UiCustomization,
+  isLightSurface?: boolean,
 ): ModeThemeToken {
   const base = MODE_THEMES[mode];
+  const light = isLightSurface ?? isLightThemeActive();
   const override =
     customization?.globalAccentOverride?.trim() ||
     customization?.customModeAccents?.[mode]?.trim();
 
-  if (!override) return base;
-  const rgb = hexToRgb(override);
-  if (!rgb) return base;
+  if (!override) {
+    if (!light) return base;
+    const jewel = LIGHT_SURFACE_MODE_ACCENTS[mode];
+    const rgb = hexToRgb(jewel.accentHex);
+    if (!rgb) return base;
+    return {
+      ...base,
+      accentHex: jewel.accentHex,
+      secondaryHex: jewel.secondaryHex,
+      glowRgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.24)`,
+      softTintRgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14)`,
+    };
+  }
+
+  const rawRgb = hexToRgb(override);
+  if (!rawRgb) return base;
+
+  // Ensure user-picked pastel accents remain crisp and readable on light/stone/platinum themes.
+  const effectiveHex =
+    light && relativeLuminance(rawRgb) > 0.54 ? darkenHex(override, 0.56) : override;
+  const rgb = hexToRgb(effectiveHex) ?? rawRgb;
 
   return {
     ...base,
-    accentHex: override,
-    secondaryHex: darkenHex(override, 0.82),
-    glowRgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.34)`,
-    softTintRgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.13)`,
+    accentHex: effectiveHex,
+    secondaryHex: darkenHex(effectiveHex, 0.8),
+    glowRgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${light ? 0.24 : 0.34})`,
+    softTintRgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${light ? 0.15 : 0.13})`,
   };
 }
 
@@ -248,8 +298,9 @@ export const STICKY_PALETTE: Record<StickyColor, StickyColorStyle> = {
 export function getModeStyleVars(
   mode: WorkspaceMode,
   customization?: UiCustomization,
+  isLightSurface?: boolean,
 ): Record<string, string> {
-  const token = resolveModeTheme(mode, customization);
+  const token = resolveModeTheme(mode, customization, isLightSurface);
   return {
     '--mode-accent': token.accentHex,
     '--mode-secondary': token.secondaryHex,

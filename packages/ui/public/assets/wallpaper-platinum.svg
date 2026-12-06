@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Precision machined platinum metallic sheen sweep -->
+    <linearGradient id="plat-base" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#dfe4eb" />
+      <stop offset="22%" stop-color="#c3ccd6" />
+      <stop offset="46%" stop-color="#eef2f7" />
+      <stop offset="68%" stop-color="#b4becb" />
+      <stop offset="86%" stop-color="#ccd4df" />
+      <stop offset="100%" stop-color="#8b96a6" />
+    </linearGradient>
+
+    <!-- Cool specular studio softbox reflection across platinum plate -->
+    <linearGradient id="plat-sheen" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="32%" stop-color="#ffffff" stop-opacity="0.48" />
+      <stop offset="45%" stop-color="#f8fafc" stop-opacity="0.14" />
+      <stop offset="64%" stop-color="#0f172a" stop-opacity="0.14" />
+      <stop offset="82%" stop-color="#ffffff" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.24" />
+    </linearGradient>
+
+    <!-- Cool titanium edge glow -->
+    <radialGradient id="plat-glow" cx="26%" cy="22%" r="52%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65" />
+      <stop offset="55%" stop-color="#cbd5e1" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#94a3b8" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle gunmetal corner vignette for metallic depth -->
+    <radialGradient id="plat-depth" cx="82%" cy="82%" r="55%">
+      <stop offset="0%" stop-color="#475569" stop-opacity="0.46" />
+      <stop offset="58%" stop-color="#64748b" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#94a3b8" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Anisotropic fine brushed-platinum horizontal hairlines -->
+    <filter id="plat-brush" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.008 0.95" numOctaves="3" seed="14" stitchTiles="stitch" result="brush" />
+      <feColorMatrix type="saturate" values="0" in="brush" result="grayBrush" />
+      <feComponentTransfer in="grayBrush">
+        <feFuncA type="linear" slope="0.24" />
+      </feComponentTransfer>
+    </filter>
+
+    <!-- Ultra-fine bead-blasted titanium micro-grain -->
+    <filter id="plat-grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.92" numOctaves="2" seed="29" stitchTiles="stitch" result="grain" />
+      <feColorMatrix type="saturate" values="0" in="grain" result="grayGrain" />
+      <feComponentTransfer in="grayGrain">
+        <feFuncA type="linear" slope="0.11" />
+      </feComponentTransfer>
+    </filter>
+  </defs>
+
+  <!-- Base metallic plate -->
+  <rect width="1920" height="1080" fill="url(#plat-base)" />
+  <rect width="1920" height="1080" fill="url(#plat-sheen)" />
+  <rect width="1920" height="1080" fill="url(#plat-glow)" />
+  <rect width="1920" height="1080" fill="url(#plat-depth)" />
+
+  <!-- Subtle CNC-chamfered architectural light ridges -->
+  <polygon points="0,340 1920,110 1920,165 0,395" fill="#ffffff" fill-opacity="0.18" />
+  <polygon points="0,780 1920,560 1920,592 0,812" fill="#0f172a" fill-opacity="0.07" />
+  <line x1="0" y1="340" x2="1920" y2="110" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.2" />
+  <line x1="0" y1="780" x2="1920" y2="560" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1" />
+
+  <!-- Anisotropic brushed metal finish + subtle micro-satin grain -->
+  <rect width="1920" height="1080" filter="url(#plat-brush)" style="mix-blend-mode: overlay;" />
+  <rect width="1920" height="1080" filter="url(#plat-brush)" opacity="0.45" style="mix-blend-mode: multiply;" />
+  <rect width="1920" height="1080" filter="url(#plat-grain)" style="mix-blend-mode: soft-light;" />
+</svg>

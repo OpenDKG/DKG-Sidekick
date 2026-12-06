@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="warmParchment" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f4e4cc"/>
+      <stop offset="48%" stop-color="#ebd2b0"/>
+      <stop offset="100%" stop-color="#e3c6a0"/>
+    </linearGradient>
+    <radialGradient id="amberSun" cx="20%" cy="18%" r="52%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.46"/>
+      <stop offset="50%" stop-color="#ea580c" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ea580c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="terracottaGlow" cx="84%" cy="78%" r="52%">
+      <stop offset="0%" stop-color="#d97706" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#c2410c" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#c2410c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="silkWarmA" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff6e6" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="#fbbf24" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#fb923c" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="silkWarmB" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fdba74" stop-opacity="0.34"/>
+      <stop offset="52%" stop-color="#fef3c7" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.18"/>
+    </linearGradient>
+    <filter id="warmSilkBlur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="44"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#warmParchment)"/>
+  <rect width="1920" height="1080" fill="url(#amberSun)"/>
+  <rect width="1920" height="1080" fill="url(#terracottaGlow)"/>
+  <g filter="url(#warmSilkBlur)">
+    <path d="M-120,760 C300,500 660,820 1120,520 C1480,290 1740,450 2060,240 L2060,660 C1660,840 1320,660 940,880 C560,1080 220,900 -120,1060 Z" fill="url(#silkWarmA)"/>
+    <path d="M-140,340 C280,140 660,440 1080,240 C1460,90 1760,280 2060,140 L2060,480 C1680,600 1340,390 980,560 C560,740 200,480 -140,640 Z" fill="url(#silkWarmB)"/>
+  </g>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="night" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070b18"/>
+      <stop offset="50%" stop-color="#0d1328"/>
+      <stop offset="100%" stop-color="#050812"/>
+    </linearGradient>
+    <radialGradient id="auroraBlue" cx="20%" cy="22%" r="52%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.48"/>
+      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraMint" cx="84%" cy="74%" r="50%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraRose" cx="58%" cy="18%" r="36%">
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.30"/>
+      <stop offset="60%" stop-color="#f472b6" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#f472b6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="silk1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="silk2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#f472b6" stop-opacity="0.10"/>
+    </linearGradient>
+    <filter id="nightBlur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="44"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#night)"/>
+  <rect width="1920" height="1080" fill="url(#auroraBlue)"/>
+  <rect width="1920" height="1080" fill="url(#auroraMint)"/>
+  <rect width="1920" height="1080" fill="url(#auroraRose)"/>
+  <g filter="url(#nightBlur)">
+    <path d="M-120,760 C280,440 620,820 1020,500 C1380,220 1660,400 2060,160 L2060,520 C1660,720 1340,580 960,820 C560,1060 240,860 -120,1040 Z" fill="url(#silk1)"/>
+    <path d="M-160,300 C260,100 660,460 1100,220 C1440,30 1720,240 2080,100 L2080,420 C1680,540 1360,340 1000,520 C580,740 220,440 -160,600 Z" fill="url(#silk2)"/>
+  </g>
+</svg>

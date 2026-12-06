@@ -274,7 +274,7 @@ export function EdgePill({
             dkgConnected ? 'dkg-breathe' : '',
           )}
           style={{
-            background: '#090b10',
+            background: 'var(--surface-input)',
             border: `1px solid ${modeTheme.accentHex}70`,
             boxShadow: `0 0 12px ${modeTheme.glowRgba}`,
           }}

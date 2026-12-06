@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MODE_THEMES, type BotMood, type WorkspaceMode } from '@dkg-mini/shared';
 import type { DockSide } from '../../lib/tauri';
@@ -19,9 +19,9 @@ interface PocketBotProps {
 }
 
 /*
- * Movement is plain CSS (see `pb-*` in index.css): idle plays two cycles and rests, and every
- * mood change is one short gesture. Nothing here runs JavaScript per frame. The body, the
- * antenna and the aura are separate HTML layers so their transforms stay on the compositor.
+ * Movement is plain CSS (see `pb-*` in index.css): idle plays gentle cycles and rests, and every
+ * mood change is an expressive gesture. The head shell, floating crystal antenna, and ambient aura
+ * live on separate compositor layers so animations stay fluid with zero per-frame JS overhead.
  */
 const SIZE_MAP = {
   sm: 36,
@@ -40,7 +40,9 @@ export function PocketBot({
   glowRgba,
   className,
 }: PocketBotProps) {
+  const uid = useId().replace(/:/g, '');
   const [blinking, setBlinking] = useState(false);
+  const [idleGlance, setIdleGlance] = useState(0);
   const baseTheme = MODE_THEMES[mode];
   const accent = accentHex ?? baseTheme.accentHex;
   const secondary = secondaryHex ?? baseTheme.secondaryHex;
@@ -55,10 +57,10 @@ export function PocketBot({
     let timeoutId: ReturnType<typeof setTimeout>;
     let reopenId: ReturnType<typeof setTimeout>;
     const scheduleBlink = () => {
-      const delay = 6000 + Math.random() * 4000;
+      const delay = 4800 + Math.random() * 4200;
       timeoutId = setTimeout(() => {
         setBlinking(true);
-        reopenId = setTimeout(() => setBlinking(false), 140);
+        reopenId = setTimeout(() => setBlinking(false), 135);
         scheduleBlink();
       }, delay);
     };
@@ -70,11 +72,35 @@ export function PocketBot({
     };
   }, [mood, paused, reducedMotion]);
 
+  // Subtle curious micro-glance during idle so the robot head feels genuinely alive.
+  useEffect(() => {
+    if (paused || reducedMotion || mood !== 'idle') {
+      setIdleGlance(0);
+      return;
+    }
+    let timeoutId: ReturnType<typeof setTimeout>;
+    let resetId: ReturnType<typeof setTimeout>;
+    const scheduleGlance = () => {
+      const delay = 7500 + Math.random() * 6500;
+      timeoutId = setTimeout(() => {
+        setIdleGlance(Math.random() > 0.5 ? 1.35 : -1.35);
+        resetId = setTimeout(() => setIdleGlance(0), 1150);
+        scheduleGlance();
+      }, delay);
+    };
+    scheduleGlance();
+    return () => {
+      clearTimeout(timeoutId);
+      clearTimeout(resetId);
+      setIdleGlance(0);
+    };
+  }, [mood, paused, reducedMotion]);
+
   // Peeking leans and looks toward the screen, away from the docked edge.
   const peekSign = dockSide === 'right' ? -1 : 1;
-  const gazeX = mood === 'peeking' ? peekSign * 2.2 : 0;
-  const eyeRx = mood === 'listening' ? 3 : 2.6;
-  const eyeRy = blinking ? 0.5 : mood === 'listening' ? 3.9 : mood === 'alert' ? 3.4 : 3.1;
+  const gazeX = mood === 'peeking' ? peekSign * 2.4 : mood === 'idle' ? idleGlance : 0;
+  const eyeRx = mood === 'listening' ? 3.2 : 2.9;
+  const eyeRy = blinking ? 0.55 : mood === 'listening' ? 4.1 : mood === 'alert' ? 3.6 : 3.7;
   const antennaTip = mood === 'error' ? '#fb7185' : mood === 'alert' ? '#fbbf24' : accent;
 
   const eyeColor =
@@ -84,6 +110,20 @@ export function PocketBot({
         ? '#fbbf24'
         : accent;
 
+  const visorStroke =
+    mood === 'error'
+      ? '#fb7185'
+      : mood === 'alert'
+        ? '#fbbf24'
+        : accent;
+
+  const shellGradId = `pb-shell-${uid}`;
+  const crownGradId = `pb-crown-${uid}`;
+  const visorGradId = `pb-visor-${uid}`;
+  const glassSheenId = `pb-sheen-${uid}`;
+  const scanGradId = `pb-scan-${uid}`;
+  const earGradId = `pb-ear-${uid}`;
+
   return (
     <div
       className={cn('relative inline-flex items-center justify-center select-none', className)}
@@ -91,7 +131,7 @@ export function PocketBot({
       aria-label={`PocketBot mood: ${mood}${focusDnd ? ' (Focus DND)' : ''}`}
       data-mood={mood}
     >
-      {/* Ambient mode aura behind bot */}
+      {/* Ambient mode aura behind sculpted robot head */}
       <div
         aria-hidden="true"
         className={cn('pointer-events-none absolute inset-0 rounded-full blur-md pb-aura', `pb-aura--${mood}`)}
@@ -102,296 +142,434 @@ export function PocketBot({
         className={cn('relative z-10 pb-body', `pb-body--${mood}`)}
         style={{ width: px, height: px, ['--pb-side' as string]: peekSign }}
       >
-      {/* Movable glowing antenna, on its own layer behind the head */}
-      <div aria-hidden="true" className={cn('pointer-events-none absolute inset-0 pb-antenna', `pb-antenna--${mood}`)}>
-        <svg width={px} height={px} viewBox="0 0 64 64" fill="none" className="overflow-visible">
+        {/* Floating crystal telemetry antenna on its own compositor layer */}
+        <div
+          aria-hidden="true"
+          className={cn('pointer-events-none absolute inset-0 pb-antenna', `pb-antenna--${mood}`)}
+        >
+          <svg width={px} height={px} viewBox="0 0 64 64" fill="none" className="overflow-visible">
+            {/* Tapered titanium stem + collar */}
+            <path
+              d="M28.5 18.5C29.5 16.5 34.5 16.5 35.5 18.5"
+              stroke="#94a3b8"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            <line
+              x1="32"
+              y1="17.2"
+              x2="32"
+              y2="10.2"
+              stroke="#cbd5e1"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+            />
+            {/* Outer holographic beacon halo */}
+            <circle cx="32" cy="7.8" r="6.2" fill={antennaTip} fillOpacity="0.24" />
+            {/* Faceted diamond crystal node */}
+            <path
+              d="M32 3.8L35.4 7.8L32 11.4L28.6 7.8Z"
+              fill={antennaTip}
+              stroke="#ffffff"
+              strokeOpacity="0.7"
+              strokeWidth="0.7"
+            />
+            <circle cx="31.3" cy="6.9" r="0.9" fill="#ffffff" fillOpacity="0.92" />
+          </svg>
+        </div>
+
+        <svg
+          width={px}
+          height={px}
+          viewBox="0 0 64 64"
+          fill="none"
+          className="relative overflow-visible"
+        >
+          <defs>
+            {/* Ceramic-titanium brushed helmet shell */}
+            <linearGradient id={shellGradId} x1="14" y1="16" x2="50" y2="55" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#434d72" />
+              <stop offset="38%" stopColor="#262e4b" />
+              <stop offset="100%" stopColor="#12172a" />
+            </linearGradient>
+            {/* Top specular dome highlight */}
+            <linearGradient id={crownGradId} x1="20" y1="17" x2="44" y2="27" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.48" />
+              <stop offset="55%" stopColor="#cbd5e1" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            {/* Deep curved obsidian panoramic visor */}
+            <linearGradient id={visorGradId} x1="16" y1="24" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#050814" />
+              <stop offset="55%" stopColor="#0b1124" />
+              <stop offset="100%" stopColor="#141d38" />
+            </linearGradient>
+            {/* Curved diagonal glass sheen on visor */}
+            <linearGradient id={glassSheenId} x1="16" y1="25" x2="34" y2="38" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            {/* Thinking visor scanner light */}
+            <linearGradient id={scanGradId} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={accent} stopOpacity="0" />
+              <stop offset="50%" stopColor={accent} stopOpacity="0.42" />
+              <stop offset="100%" stopColor={accent} stopOpacity="0" />
+            </linearGradient>
+            {/* Metallic ear-pod gradient */}
+            <linearGradient id={earGradId} x1="0" y1="28" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#64748b" />
+              <stop offset="100%" stopColor="#1e293b" />
+            </linearGradient>
+          </defs>
+
+          {/* Subtle precision corner reticle ticks when thinking or listening */}
+          <path
+            d="M8.5 17.5V11.5H14.5M55.5 17.5V11.5H49.5M8.5 48.5V54.5H14.5M55.5 48.5V54.5H49.5"
+            stroke={accent}
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            className={cn('pb-reticle', `pb-reticle--${mood}`)}
+            opacity={mood === 'thinking' || mood === 'listening' ? 0.92 : 0.28}
+          />
+
+          {/* Listening pose: animated acoustic wave arcs on both sides */}
+          {mood === 'listening' && (
+            <g className="pb-arcs" stroke={accent} strokeLinecap="round" fill="none">
+              <path d="M5.5 29C3.2 33 3.2 39 5.5 43" strokeWidth="2.1" />
+              <path d="M1.6 26C-2 32 -2 40 1.6 46" strokeWidth="1.7" strokeOpacity="0.6" />
+              <path d="M58.5 29C60.8 33 60.8 39 58.5 43" strokeWidth="2.1" />
+              <path d="M62.4 26C66 32 66 40 62.4 46" strokeWidth="1.7" strokeOpacity="0.6" />
+            </g>
+          )}
+
+          {/* Sculpted metallic acoustic ear-pods with luminous status light bars */}
+          <rect
+            x="7.2"
+            y="29.5"
+            width="5.2"
+            height="13"
+            rx="2.6"
+            fill={`url(#${earGradId})`}
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth="0.9"
+          />
           <line
-            x1="32"
-            y1="19"
-            x2="32"
-            y2="10"
-            stroke="#cbd5e1"
-            strokeOpacity="0.85"
-            strokeWidth="2.4"
+            x1="9.2"
+            y1="32.5"
+            x2="9.2"
+            y2="39.5"
+            stroke={visorStroke}
+            strokeWidth="1.6"
             strokeLinecap="round"
           />
-          <circle cx="32" cy="8.5" r="3.4" fill={antennaTip} />
-          <circle cx="32" cy="8.5" r="6" fill={mood === 'error' ? '#fb7185' : accent} fillOpacity="0.24" />
-        </svg>
-      </div>
+          <rect
+            x="51.6"
+            y="29.5"
+            width="5.2"
+            height="13"
+            rx="2.6"
+            fill={`url(#${earGradId})`}
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth="0.9"
+          />
+          <line
+            x1="54.8"
+            y1="32.5"
+            x2="54.8"
+            y2="39.5"
+            stroke={visorStroke}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
 
-      <svg
-        width={px}
-        height={px}
-        viewBox="0 0 64 64"
-        fill="none"
-        className="relative overflow-visible"
-      >
-        <defs>
-          <linearGradient id={`bot-shell-${mode}`} x1="12" y1="16" x2="52" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#2d3559" />
-            <stop offset="100%" stopColor="#161a30" />
-          </linearGradient>
-          <linearGradient id={`bot-visor-${mode}`} x1="16" y1="26" x2="48" y2="46" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#090d1a" />
-            <stop offset="100%" stopColor="#12182e" />
-          </linearGradient>
-        </defs>
+          {/* Sculpted 2030 Sidekick Robot Helmet (aerodynamic dome + contoured jaw) */}
+          <path
+            d="M32 17.2C45.5 17.2 52.8 23.2 52.8 35.2C52.8 46.8 46.2 53.2 32 53.2C17.8 53.2 11.2 46.8 11.2 35.2C11.2 23.2 18.5 17.2 32 17.2Z"
+            fill={`url(#${shellGradId})`}
+            stroke="rgba(255,255,255,0.28)"
+            strokeWidth="1.5"
+          />
 
-        {/* Axiom corner reticle ticks around bot when thinking or active */}
-        <path
-          d="M9 17V11H15M55 17V11H49M9 49V55H15M55 49V55H49"
-          stroke={accent}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          className={cn('pb-reticle', `pb-reticle--${mood}`)}
-          opacity={mood === 'thinking' || mood === 'listening' ? 0.9 : 0.32}
-        />
+          {/* Crown dome specular gloss */}
+          <path
+            d="M19.5 22.8C23 19.6 27.4 18.6 32 18.6C36.6 18.6 41 19.6 44.5 22.8"
+            stroke={`url(#${crownGradId})`}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
 
-        {/* Listening pose: sound arcs arriving on both sides */}
-        {mood === 'listening' && (
-          <g className="pb-arcs" stroke={accent} strokeLinecap="round" fill="none">
-            <path d="M6 29C3.6 33 3.6 39 6 43" strokeWidth="2.2" />
-            <path d="M1.8 26C-2 32 -2 40 1.8 46" strokeWidth="1.8" strokeOpacity="0.6" />
-            <path d="M58 29C60.4 33 60.4 39 58 43" strokeWidth="2.2" />
-            <path d="M62.2 26C66 32 66 40 62.2 46" strokeWidth="1.8" strokeOpacity="0.6" />
-          </g>
-        )}
+          {/* Subtle chin speaker vent micro-bar */}
+          <line
+            x1="28"
+            y1="50.2"
+            x2="36"
+            y2="50.2"
+            stroke={accent}
+            strokeOpacity="0.45"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
 
-        {/* Side ear pods */}
-        <rect x="8.5" y="30" width="4.5" height="12" rx="2.25" fill={secondary} fillOpacity="0.85" />
-        <rect x="51" y="30" width="4.5" height="12" rx="2.25" fill={secondary} fillOpacity="0.85" />
+          {/* Focus / DND Over-Ear Glowing Headphones */}
+          <AnimatePresence initial={false}>
+            {focusDnd && (
+              <motion.g
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                style={{ transformOrigin: '32px 34px' }}
+              >
+                <path
+                  d="M9.8 34.5C9.8 19.2 19.2 12.2 32 12.2C44.8 12.2 54.2 19.2 54.2 34.5"
+                  stroke="#e2e8f0"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M10.4 34C10.4 20 19.5 13 32 13C44.5 13 53.6 20 53.6 34"
+                  stroke={accent}
+                  strokeWidth="1.15"
+                  strokeLinecap="round"
+                  strokeOpacity="0.92"
+                />
+                <rect
+                  x="4.8"
+                  y="27"
+                  width="7.8"
+                  height="17"
+                  rx="3.9"
+                  fill="#0f172a"
+                  stroke={accent}
+                  strokeWidth="1.8"
+                />
+                <rect
+                  x="51.4"
+                  y="27"
+                  width="7.8"
+                  height="17"
+                  rx="3.9"
+                  fill="#0f172a"
+                  stroke={accent}
+                  strokeWidth="1.8"
+                />
+                <line x1="7.8" y1="31.2" x2="7.8" y2="39.8" stroke={accent} strokeWidth="1.6" strokeLinecap="round" />
+                <line x1="56.2" y1="31.2" x2="56.2" y2="39.8" stroke={accent} strokeWidth="1.6" strokeLinecap="round" />
+              </motion.g>
+            )}
+          </AnimatePresence>
 
-        {/* Squircle bot head/body */}
-        <rect
-          x="12"
-          y="19"
-          width="40"
-          height="34"
-          rx="14"
-          fill={`url(#bot-shell-${mode})`}
-          stroke="rgba(255,255,255,0.24)"
-          strokeWidth="1.5"
-        />
+          {/* Curved Panoramic Obsidian Visor */}
+          <path
+            d="M32 24.8C42.2 24.8 48.2 27.6 48.2 35.6C48.2 42.8 43.2 46.6 32 46.6C20.8 46.6 15.8 42.8 15.8 35.6C15.8 27.6 21.8 24.8 32 24.8Z"
+            fill={`url(#${visorGradId})`}
+            stroke={visorStroke}
+            strokeOpacity="0.82"
+            strokeWidth="1.35"
+          />
 
-        {/* Specular top highlight */}
-        <path
-          d="M21 21.5H43"
-          stroke="rgba(255,255,255,0.35)"
-          strokeWidth="1.2"
-          strokeLinecap="round"
-        />
+          {/* Diagonal optical glass reflection across upper visor */}
+          <path
+            d="M18.2 32.8C18.6 28.4 22.8 26.2 29.8 26C25.2 27.8 21.2 30.2 18.8 34.4C18.4 33.9 18.2 33.4 18.2 32.8Z"
+            fill={`url(#${glassSheenId})`}
+          />
 
-        {/* Cute glowing Focus/DND Headphones */}
-        <AnimatePresence initial={false}>
-          {focusDnd && (
-            <motion.g
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.85 }}
-              style={{ transformOrigin: '32px 34px' }}
-            >
-              {/* Over-ear headband */}
-              <path
-                d="M10.5 34C10.5 19.8 19.5 13 32 13C44.5 13 53.5 19.8 53.5 34"
-                stroke="#e2e8f0"
-                strokeWidth="2.8"
-                strokeLinecap="round"
-              />
-              <path
-                d="M11 33.5C11 20.5 19.8 13.8 32 13.8C44.2 13.8 53 20.5 53 33.5"
-                stroke={accent}
-                strokeWidth="1.1"
-                strokeLinecap="round"
-                strokeOpacity="0.9"
-              />
-              {/* Left & Right glowing cushioned earcups */}
+          {/* Soft holographic cheek warmth */}
+          <ellipse
+            cx="20.2"
+            cy="40.4"
+            rx="2.3"
+            ry="1.3"
+            fill="#f472b6"
+            fillOpacity={mood === 'happy' ? 0.72 : mood === 'error' ? 0.15 : 0.34}
+          />
+          <ellipse
+            cx="43.8"
+            cy="40.4"
+            rx="2.3"
+            ry="1.3"
+            fill="#f472b6"
+            fillOpacity={mood === 'happy' ? 0.72 : mood === 'error' ? 0.15 : 0.34}
+          />
+
+          {/* Expressive Holographic Visor Face by Mood */}
+          {mood === 'thinking' ? (
+            <g>
+              {/* Sweeping neural scan light */}
               <rect
-                x="5.5"
+                x="19"
                 y="27"
-                width="7.5"
-                height="16.5"
-                rx="3.75"
-                fill="#0f172a"
-                stroke={accent}
-                strokeWidth="1.8"
+                width="10"
+                height="17"
+                rx="4"
+                fill={`url(#${scanGradId})`}
+                className="pb-scan"
               />
-              <rect
-                x="51"
-                y="27"
-                width="7.5"
-                height="16.5"
-                rx="3.75"
-                fill="#0f172a"
-                stroke={accent}
-                strokeWidth="1.8"
-              />
-              <line
-                x1="8.2"
-                y1="31"
-                x2="8.2"
-                y2="39.5"
-                stroke={accent}
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-              <line
-                x1="55.8"
-                y1="31"
-                x2="55.8"
-                y2="39.5"
-                stroke={accent}
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </motion.g>
-          )}
-        </AnimatePresence>
-
-        {/* Dark glass visor */}
-        <rect
-          x="16.5"
-          y="25.5"
-          width="31"
-          height="20.5"
-          rx="8.5"
-          fill={`url(#bot-visor-${mode})`}
-          stroke={mood === 'error' ? '#fb7185' : accent}
-          strokeOpacity="0.72"
-          strokeWidth="1.3"
-        />
-
-        {/* Cheeks blush */}
-        <circle cx="20.5" cy="40" r="2" fill="#f472b6" fillOpacity={mood === 'happy' ? 0.72 : 0.35} />
-        <circle cx="43.5" cy="40" r="2" fill="#f472b6" fillOpacity={mood === 'happy' ? 0.72 : 0.35} />
-
-        {/* Expressive visor face by mood */}
-        {mood === 'thinking' ? (
-          <g>
-            {[0, 1, 2].map((idx) => (
-              <circle
-                key={idx}
-                cx={25 + idx * 7}
-                cy={35.5}
-                r="2.2"
-                fill={accent}
-                className="pb-dot"
-                style={{ animationDelay: `${idx * 140}ms` }}
-              />
-            ))}
-          </g>
-        ) : mood === 'happy' ? (
-          <g>
-            <path
-              d="M22.5 35.5C23.8 32.8 26.8 32.8 28 35.5"
-              stroke={accent}
-              strokeWidth="2.3"
-              strokeLinecap="round"
-            />
-            <path
-              d="M36 35.5C37.2 32.8 40.2 32.8 41.5 35.5"
-              stroke={accent}
-              strokeWidth="2.3"
-              strokeLinecap="round"
-            />
-            <path
-              d="M28.5 39.5C30.5 41.8 33.5 41.8 35.5 39.5"
-              stroke="#34d399"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </g>
-        ) : mood === 'error' ? (
-          <g>
-            <path d="M23 32.5L27.5 37M27.5 32.5L23 37" stroke="#fb7185" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="38.5" cy="34.8" r="2.6" stroke="#fb7185" strokeWidth="1.8" />
-            <circle cx="38.5" cy="34.8" r="0.8" fill="#fb7185" />
-            <path d="M28 41Q32 38.8 36 41" stroke="#fb7185" strokeWidth="1.7" strokeLinecap="round" />
-          </g>
-        ) : (
-          <g>
-            <ellipse cx={25 + gazeX} cy={34.8} rx={eyeRx} ry={eyeRy} fill={eyeColor} />
-            <ellipse cx={39 + gazeX} cy={34.8} rx={eyeRx} ry={eyeRy} fill={eyeColor} />
-            {!blinking && (
-              <>
-                <circle cx={25.9 + gazeX * 1.3} cy={33.5} r="0.9" fill="#ffffff" />
-                <circle cx={39.9 + gazeX * 1.3} cy={33.5} r="0.9" fill="#ffffff" />
-              </>
-            )}
-            {mood === 'peeking' && (
-              // One raised brow on the leading eye: curious, readable even at pill size.
-              <path
-                d={peekSign < 0 ? 'M19.8 30.2C21.4 28.4 24 28 26 28.8' : 'M38 28.8C40 28 42.6 28.4 44.2 30.2'}
-                stroke={accent}
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            )}
-            {mood === 'listening' ? (
-              <ellipse cx="32" cy="41" rx="2.1" ry="1.9" stroke={secondary} strokeWidth="1.6" />
-            ) : (
-              <path
-                d={mood === 'alert' ? 'M29.5 40.5A2.5 2 0 1 1 34.5 40.5' : 'M29 39.8C30.8 41.4 33.2 41.4 35 39.8'}
-                stroke={secondary}
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            )}
-          </g>
-        )}
-
-        {/* Happy sparkles */}
-        <AnimatePresence>
-          {mood === 'happy' && (
-            <motion.g
-              initial={{ opacity: 0, scale: 0.4 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.4 }}
-            >
-              <path
-                d="M9 18L10.2 15L11.4 18L14.4 19.2L11.4 20.4L10.2 23.4L9 20.4L6 19.2Z"
-                fill="#facc15"
-                className="pb-spark"
-              />
-              <path
-                d="M53 14L54 11.5L55 14L57.5 15L55 16L54 18.5L53 16L50.5 15Z"
-                fill={accent}
-                className="pb-spark"
-                style={{ animationDelay: '120ms' }}
-              />
-            </motion.g>
-          )}
-        </AnimatePresence>
-
-        {/* Sending launch packet / paper plane spark: one flight */}
-        {mood === 'sending' && (
-          <g className="pb-plane">
-            <path d="M44 20L54 15L49 25L47 21L44 20Z" fill={accent} stroke="#ffffff" strokeWidth="0.8" />
-          </g>
-        )}
-
-        {/* Alert ringing bell beside head */}
-        <AnimatePresence>
-          {mood === 'alert' && (
-            <motion.g
-              initial={{ opacity: 0, scale: 0.5 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.5 }}
-              style={{ transformOrigin: '54px 16px' }}
-            >
-            <g className="pb-bell">
-              <path
-                d="M50 18C50 15.2 51.8 13.5 54 13.5C56.2 13.5 58 15.2 58 18V20.5L59.5 22H48.5L50 20.5V18Z"
-                fill="#fbbf24"
-                stroke="#fff7ed"
-                strokeWidth="0.9"
-              />
-              <circle cx="54" cy="23.2" r="1.2" fill="#f97316" />
+              {[0, 1, 2].map((idx) => (
+                <circle
+                  key={idx}
+                  cx={24.5 + idx * 7.5}
+                  cy={35.8}
+                  r="2.35"
+                  fill={accent}
+                  className="pb-dot"
+                  style={{ animationDelay: `${idx * 140}ms` }}
+                />
+              ))}
             </g>
-            </motion.g>
+          ) : mood === 'happy' ? (
+            <g>
+              <path
+                d="M21.8 35.8C23.2 32.2 26.8 32.2 28.2 35.8"
+                stroke={accent}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M35.8 35.8C37.2 32.2 40.8 32.2 42.2 35.8"
+                stroke={accent}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M27.8 39.8C30.1 42.6 33.9 42.6 36.2 39.8"
+                stroke="#34d399"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+            </g>
+          ) : mood === 'sending' ? (
+            <g>
+              {/* Energized forward launch eyes */}
+              <path
+                d="M22.2 32.2L27.4 35L22.2 37.8"
+                stroke={accent}
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M41.8 32.2L36.6 35L41.8 37.8"
+                stroke={accent}
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M28.4 40.2C30.6 42.1 33.4 42.1 35.6 40.2"
+                stroke="#34d399"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+              />
+            </g>
+          ) : mood === 'alert' ? (
+            <g>
+              {/* Sharp amber diamond-focus eyes */}
+              <path d="M25 31L28.2 35L25 39L21.8 35Z" fill="#fbbf24" />
+              <path d="M39 31L42.2 35L39 39L35.8 35Z" fill="#fbbf24" />
+              <circle cx="25" cy="34.2" r="0.9" fill="#ffffff" />
+              <circle cx="39" cy="34.2" r="0.9" fill="#ffffff" />
+              <ellipse cx="32" cy="41.2" rx="2.3" ry="1.8" stroke="#fbbf24" strokeWidth="1.7" />
+            </g>
+          ) : mood === 'error' ? (
+            <g>
+              {/* Expressive crimson X + dizzy ring + wavy oops mouth */}
+              <path d="M22.5 32L27.5 37M27.5 32L22.5 37" stroke="#fb7185" strokeWidth="2.2" strokeLinecap="round" />
+              <circle cx="39" cy="34.5" r="2.9" stroke="#fb7185" strokeWidth="1.9" />
+              <circle cx="39" cy="34.5" r="0.95" fill="#fb7185" />
+              <path
+                d="M27.2 41.2C28.8 39.4 30.4 39.4 32 41.2C33.6 43 35.2 43 36.8 41.2"
+                stroke="#fb7185"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </g>
+          ) : (
+            <g>
+              {/* Sculpted luminous holographic eyes (idle / listening / peeking) */}
+              <ellipse cx={25 + gazeX} cy={34.8} rx={eyeRx} ry={eyeRy} fill={eyeColor} />
+              <ellipse cx={39 + gazeX} cy={34.8} rx={eyeRx} ry={eyeRy} fill={eyeColor} />
+              {!blinking && (
+                <>
+                  {/* Bright inner ocular sparkle */}
+                  <circle cx={25.9 + gazeX * 1.25} cy={33.3} r="1.15" fill="#ffffff" />
+                  <circle cx={39.9 + gazeX * 1.25} cy={33.3} r="1.15" fill="#ffffff" />
+                  <circle cx={24.1 + gazeX} cy={36.4} r="0.55" fill="#ffffff" fillOpacity="0.65" />
+                  <circle cx={38.1 + gazeX} cy={36.4} r="0.55" fill="#ffffff" fillOpacity="0.65" />
+                </>
+              )}
+              {mood === 'peeking' && (
+                <path
+                  d={peekSign < 0 ? 'M19.8 29.8C21.6 28 24.4 27.6 26.4 28.6' : 'M37.6 28.6C39.6 27.6 42.4 28 44.2 29.8'}
+                  stroke={accent}
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              )}
+              {mood === 'listening' ? (
+                <ellipse cx="32" cy="41.4" rx="2.1" ry="1.9" stroke={secondary} strokeWidth="1.7" />
+              ) : (
+                <path
+                  d="M28.6 40.2C30.6 42 33.4 42 35.4 40.2"
+                  stroke={secondary}
+                  strokeWidth="1.85"
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
           )}
-        </AnimatePresence>
-      </svg>
+
+          {/* Happy celebration sparkles */}
+          <AnimatePresence>
+            {mood === 'happy' && (
+              <motion.g
+                initial={{ opacity: 0, scale: 0.4 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.4 }}
+              >
+                <path
+                  d="M8.5 17.5L9.7 14.5L10.9 17.5L13.9 18.7L10.9 19.9L9.7 22.9L8.5 19.9L5.5 18.7Z"
+                  fill="#facc15"
+                  className="pb-spark"
+                />
+                <path
+                  d="M53.5 13.5L54.5 11L55.5 13.5L58 14.5L55.5 15.5L54.5 18L53.5 15.5L51 14.5Z"
+                  fill={accent}
+                  className="pb-spark"
+                  style={{ animationDelay: '120ms' }}
+                />
+              </motion.g>
+            )}
+          </AnimatePresence>
+
+          {/* Sending launch packet spark */}
+          {mood === 'sending' && (
+            <g className="pb-plane">
+              <path d="M44 20L55 14.5L49.5 25L47 21L44 20Z" fill={accent} stroke="#ffffff" strokeWidth="0.85" />
+            </g>
+          )}
+
+          {/* Alert ringing golden bell beside head */}
+          <AnimatePresence>
+            {mood === 'alert' && (
+              <motion.g
+                initial={{ opacity: 0, scale: 0.5 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.5 }}
+                style={{ transformOrigin: '54px 16px' }}
+              >
+                <g className="pb-bell">
+                  <path
+                    d="M50 18C50 15.2 51.8 13.5 54 13.5C56.2 13.5 58 15.2 58 18V20.5L59.5 22H48.5L50 20.5V18Z"
+                    fill="#fbbf24"
+                    stroke="#fff7ed"
+                    strokeWidth="0.9"
+                  />
+                  <circle cx="54" cy="23.2" r="1.2" fill="#f97316" />
+                </g>
+              </motion.g>
+            )}
+          </AnimatePresence>
+        </svg>
       </div>
     </div>
   );

@@ -78,6 +78,32 @@ export interface ManagedDkgNodeStatus {
   updatedAt: string;
 }
 
+export type DkgTransportMode = 'cloud-relay' | 'byo-remote' | 'local-node';
+
+export interface RelayHealthResponse {
+  ok: boolean;
+  transportMode: DkgTransportMode;
+  relay: {
+    ok: boolean;
+    relayUrl: string;
+    service?: string;
+    version?: string;
+    findingsCount?: number;
+    verifiedRules?: number;
+    downloadedTriples?: number;
+    graphAssets?: number;
+    checkedAt: string;
+    error?: string;
+  };
+  blackboxRuleset: {
+    version: string;
+    verifiedRulesCount: number;
+    updatedAt: string;
+    fetchedAt: string;
+    source: string;
+  } | null;
+}
+
 export interface DaemonSettings {
   aiProvider?: string;
   opencodeUrl?: string;
@@ -87,6 +113,8 @@ export interface DaemonSettings {
   hasAiApiKey?: boolean;
   teamSwmPassphrase?: string;
   hasCustomSwmPassphrase?: boolean;
+  dkgTransportMode?: DkgTransportMode;
+  dkgRelayUrl?: string;
   dkgApiUrl?: string;
   dkgContextGraphId?: string;
   autoAcceptTrustedHandoffs?: boolean;
@@ -895,6 +923,16 @@ export const daemonApi = {
     apiFetch<{ cleared?: boolean; deletedCount?: number }>('/api/security/events', {
       method: 'DELETE',
     }),
+
+  // v1.3 OpenDKG Cloud Relay Thin Layer & Blackbox Ruleset
+  getRelayHealth: (): Promise<RelayHealthResponse> =>
+    apiFetch<RelayHealthResponse>('/api/relay/health'),
+
+  syncRelayRuleset: (): Promise<{ ok: boolean; updated: boolean; rulesCount: number; error?: string }> =>
+    apiFetch<{ ok: boolean; updated: boolean; rulesCount: number; error?: string }>(
+      '/api/relay/sync-ruleset',
+      { method: 'POST', body: '{}' },
+    ),
 
   // v1.2 Seamless Blackbox & DKG Auto-Repair Supervisor
   getServicesHealth: (): Promise<ServicesHealthSnapshot> =>

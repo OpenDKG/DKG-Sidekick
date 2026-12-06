@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8f3ff"/>
+      <stop offset="45%" stop-color="#f3ecff"/>
+      <stop offset="100%" stop-color="#e4fbf4"/>
+    </linearGradient>
+    <radialGradient id="orb1" cx="18%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#a78bfa" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orb2" cx="84%" cy="76%" r="50%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.44"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orb3" cx="62%" cy="18%" r="36%">
+      <stop offset="0%" stop-color="#fda4af" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#fda4af" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ribbonA" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#93c5fd" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="ribbonB" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#fbcfe8" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="softBlur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="38"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#orb1)"/>
+  <rect width="1920" height="1080" fill="url(#orb2)"/>
+  <rect width="1920" height="1080" fill="url(#orb3)"/>
+  <g filter="url(#softBlur)">
+    <path d="M-120,740 C260,460 580,820 980,520 C1340,250 1620,420 2040,180 L2040,560 C1640,760 1320,620 960,840 C580,1060 240,860 -120,1040 Z" fill="url(#ribbonA)"/>
+    <path d="M-160,320 C240,120 640,480 1080,240 C1420,50 1700,260 2080,120 L2080,440 C1680,560 1360,360 1020,540 C600,760 220,460 -160,620 Z" fill="url(#ribbonB)"/>
+  </g>
+</svg>
