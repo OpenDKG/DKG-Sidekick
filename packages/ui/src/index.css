@@ -466,7 +466,7 @@ html[data-sidekick-theme='titanium'] .sidekick-aurora-canvas {
   border-radius: 9999px;
   background: radial-gradient(circle, rgba(99, 102, 241, 0.36) 0%, rgba(56, 189, 248, 0.22) 45%, transparent 72%);
   filter: blur(54px);
-  animation: sidekick-aurora-drift 22s ease-in-out infinite;
+  animation: sidekick-aurora-drift 22s ease-in-out 2;
 }
 
 .sidekick-aurora-blob-2 {
@@ -480,7 +480,7 @@ html[data-sidekick-theme='titanium'] .sidekick-aurora-canvas {
   border-radius: 9999px;
   background: radial-gradient(circle, rgba(244, 114, 182, 0.28) 0%, rgba(45, 212, 191, 0.22) 48%, transparent 72%);
   filter: blur(58px);
-  animation: sidekick-aurora-drift-rev 26s ease-in-out infinite;
+  animation: sidekick-aurora-drift-rev 26s ease-in-out 2;
 }
 
 html[data-sidekick-theme='daylight'] .sidekick-aurora-blob-1 {
@@ -685,7 +685,7 @@ html[data-sidekick-theme='matte'] .card-2030 {
 
 .sidekick-orb-orbit {
   transform-origin: 32px 32px;
-  animation: sidekick-orb-spin 18s linear infinite;
+  animation: sidekick-orb-spin 18s linear 2;
 }
 
 @media (prefers-reduced-motion: reduce) {

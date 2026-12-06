@@ -164,9 +164,9 @@ const DARK_THEME_CHROME_ACCENTS: Record<
   { accentHex: string; secondaryHex: string; glowRgba: string; softTintRgba: string }
 > = {
   midnight: {
-    accentHex: '#e2e8f0',
+    accentHex: '#e4e9f2',
     secondaryHex: '#94a3b8',
-    glowRgba: 'rgba(226, 232, 240, 0.16)',
+    glowRgba: 'rgba(228, 233, 242, 0.16)',
     softTintRgba: 'rgba(255, 255, 255, 0.08)',
   },
   obsidian: {
@@ -176,10 +176,10 @@ const DARK_THEME_CHROME_ACCENTS: Record<
     softTintRgba: 'rgba(255, 255, 255, 0.07)',
   },
   titanium: {
-    accentHex: '#e2e8f0',
+    accentHex: '#e4e9f2',
     secondaryHex: '#94a3b8',
     glowRgba: 'rgba(203, 213, 225, 0.16)',
-    softTintRgba: 'rgba(226, 232, 240, 0.08)',
+    softTintRgba: 'rgba(228, 233, 242, 0.08)',
   },
   matte: {
     accentHex: '#e8dfd1',
