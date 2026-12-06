@@ -80,10 +80,10 @@ Configure your local sidecar daemon, OriginTrail DKG V10 node, ToS-safe MCP harn
 
 ### Windows 10 / 11 (x64) — Recommended
 
-1. Download **`DKG.Sidekick_1.3.1_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
+1. Download **`DKG.Sidekick_1.5.0_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash ".\DKG.Sidekick_1.3.1_x64-setup.exe" -Algorithm SHA256
+   Get-FileHash ".\DKG.Sidekick_1.5.0_x64-setup.exe" -Algorithm SHA256
    ```
 3. Run the installer. If Windows SmartScreen warns about an unknown publisher, click **More info → Run anyway** (builds are not yet code-signed).
 4. Launch **DKG Sidekick** from the Start menu.
@@ -99,6 +99,22 @@ Linux (X11/Wayland) and macOS desktop builds are supported from source via Tauri
 1. Open **DKG Sidekick** on your desktop → **Settings → Connect a Phone (PWA Pairing)**.
 2. Click **Generate Pairing Code** and open the displayed local Wi-Fi URL on your phone's browser.
 3. Enter the 6-digit code and choose **Add to Home Screen** for a full-screen mobile companion.
+
+---
+
+## Self-Host Your Own OpenDKG Relay
+
+By default, DKG Sidekick connects to the zero-knowledge OpenDKG Cloud Relay (`https://relay.opendkg.org`). All private messages, groups, attachments, and handoffs are end-to-end encrypted on your device before leaving your machine.
+
+Organizations and communities can run their own private relay on Cloudflare Workers in 3 steps:
+
+```bash
+git clone https://github.com/OpenDKG/DKG-Sidekick.git
+cd DKG-Sidekick/packages/auth-worker
+npx wrangler deploy
+```
+
+Then open **DKG Sidekick → Settings → Connections → OpenDKG Cloud Relay**, paste your deployed Worker URL (for example `https://relay.yourdomain.com`), and click **Save**.
 
 ---
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { Check, Cloud, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Cloud, RefreshCw, Server, ShieldCheck } from 'lucide-react';
 import {
   daemonApi,
   type DkgTransportMode,
@@ -47,6 +47,7 @@ export function RelaySyncCard({ accentHex, daemonOnline }: RelaySyncCardProps) {
   const [health, setHealth] = useState<RelayHealthResponse | null>(null);
   const [saving, setSaving] = useState(false);
   const [syncingRules, setSyncingRules] = useState(false);
+  const [selfHostOpen, setSelfHostOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -181,10 +182,10 @@ export function RelaySyncCard({ accentHex, daemonOnline }: RelaySyncCardProps) {
               className="flex cursor-pointer items-start justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-all"
               style={{
                 background: active
-                  ? `linear-gradient(135deg, ${accentHex}22, rgba(56, 189, 248, 0.08))`
-                  : 'rgba(10, 13, 22, 0.72)',
-                border: `1px solid ${active ? `${accentHex}70` : 'rgba(255, 255, 255, 0.08)'}`,
-                boxShadow: active ? 'inset 0 1px 0 rgba(255,255,255,0.16)' : undefined,
+                  ? `linear-gradient(135deg, ${accentHex}22, var(--surface-card-hover))`
+                  : 'var(--surface-input)',
+                border: `1px solid ${active ? `${accentHex}70` : 'var(--border-subtle)'}`,
+                boxShadow: active ? 'var(--specular-top)' : undefined,
               }}
             >
               <div className="min-w-0">
@@ -198,19 +199,69 @@ export function RelaySyncCard({ accentHex, daemonOnline }: RelaySyncCardProps) {
       </div>
 
       {mode === 'cloud-relay' && (
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono-axiom text-[10px] text-[var(--text-muted)]">
-            {relayUrl}
-          </span>
-          <button
-            type="button"
-            disabled={syncingRules || !daemonOnline}
-            onClick={() => void handleCheckAndSync()}
-            className="btn-2030-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
-          >
-            <RefreshCw size={11} className={syncingRules ? 'animate-spin' : undefined} />
-            <span>{syncingRules ? 'Syncing…' : 'Sync Shield Rules'}</span>
-          </button>
+        <div className="mt-2.5 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="url"
+              value={relayUrl}
+              onChange={(e) => setRelayUrl(e.target.value)}
+              placeholder="https://relay.opendkg.org"
+              aria-label="OpenDKG Relay URL"
+              className="font-mono-axiom flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2.5 py-1 text-[10.5px] text-[var(--text-primary)] focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={saving || !daemonOnline}
+              onClick={() => void handleSelectMode('cloud-relay')}
+              className="btn-2030-glass shrink-0 cursor-pointer rounded-xl px-2.5 py-1 text-[10.5px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
+            >
+              Save
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSelfHostOpen((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <Server size={10} />
+              <span>Self-Host Your Own Relay</span>
+              {selfHostOpen ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+            </button>
+
+            <button
+              type="button"
+              disabled={syncingRules || !daemonOnline}
+              onClick={() => void handleCheckAndSync()}
+              className="btn-2030-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
+            >
+              <RefreshCw size={11} className={syncingRules ? 'animate-spin' : undefined} />
+              <span>{syncingRules ? 'Syncing…' : 'Sync Shield Rules'}</span>
+            </button>
+          </div>
+
+          {selfHostOpen && (
+            <div className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] p-2.5 text-[10.5px] leading-relaxed text-[var(--text-secondary)]">
+              <div className="font-semibold text-[var(--text-primary)]">
+                Run a private or community OpenDKG Relay on Cloudflare:
+              </div>
+              <ol className="list-decimal space-y-1 pl-4 text-[10px]">
+                <li>
+                  Clone <code className="font-mono-axiom">OpenDKG/DKG-Sidekick</code> and enter{' '}
+                  <code className="font-mono-axiom">packages/auth-worker</code>.
+                </li>
+                <li>
+                  Run <code className="font-mono-axiom">npx wrangler deploy</code> to deploy your
+                  zero-knowledge Cloudflare Worker.
+                </li>
+                <li>
+                  Paste your worker URL (e.g. <code className="font-mono-axiom">https://relay.yourdomain.com</code>)
+                  above and click <strong>Save</strong>.
+                </li>
+              </ol>
+            </div>
+          )}
         </div>
       )}
 
