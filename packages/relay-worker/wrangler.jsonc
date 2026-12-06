@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "opendkg-relay",
+  "main": "dist/index.js",
+  "compatibility_date": "2026-10-15",
+  "routes": [
+    {
+      "pattern": "relay.opendkg.org",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "opendkg-relay",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "triggers": {
+    "crons": ["23 * * * *"]
+  },
+  "vars": {
+    "RELAY_VERSION": "2.0.0",
+    "ENVELOPE_TTL_SECONDS": "2592000",
+    "SWM_TTL_SECONDS": "2592000"
+  }
+}

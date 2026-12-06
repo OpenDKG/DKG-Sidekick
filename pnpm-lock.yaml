@@ -67,6 +67,8 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15))
 
+  packages/relay-worker: {}
+
   packages/shared:
     dependencies:
       zod:
