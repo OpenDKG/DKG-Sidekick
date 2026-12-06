@@ -62,6 +62,7 @@ import {
 } from '../../lib/theme';
 import { useDialogFocusTrap } from '../../lib/useDialogFocusTrap';
 import { HarnessesMcpSection } from './HarnessesMcpSection';
+import { RelaySyncCard } from './RelaySyncCard';
 import { SecurityGuardCard } from './SecurityGuardCard';
 import { TeamsAndMembersSection } from './TeamsAndMembersSection';
 
@@ -714,7 +715,7 @@ export function SettingsModal({
         // Fixed height, so the card does not grow when the body arrives.
         className="cozy-scroll h-[90%] w-full overflow-y-auto rounded-2xl p-4 shadow-2xl"
         style={{
-          background: 'rgba(10, 12, 22, 0.98)',
+          background: 'var(--surface-popover)',
           border: `1px solid ${modeTheme.accentHex}60`,
           boxShadow: `0 22px 54px -14px rgba(0,0,0,0.85), 0 0 28px -8px ${modeTheme.glowRgba}`,
         }}
@@ -725,7 +726,7 @@ export function SettingsModal({
               className="font-mono-axiom text-[9px] font-bold uppercase tracking-[0.18em]"
               style={{ color: modeTheme.accentHex }}
             >
-              OBSIDIAN WORKSPACE · V1.2.0
+              SIDEKICK WORKSPACE · V1.3.0
             </p>
             <h3 id="settings-modal-title" className="text-sm font-bold text-[var(--text-primary)]">
               Settings
@@ -1170,6 +1171,12 @@ export function SettingsModal({
 
           {activeSection === 'connections' && (
           <>
+          {/* OpenDKG Cloud Relay Thin Layer (Recommended · Zero Setup) */}
+          <RelaySyncCard
+            accentHex={modeTheme.accentHex}
+            daemonOnline={daemonOnline}
+          />
+
           {/* Remote / Local Daemon Connection */}
           <div
             className="rounded-2xl p-3"
@@ -1892,7 +1899,7 @@ export function SettingsModal({
           <div
             className="rounded-2xl p-3"
             style={{
-              background: 'rgba(13, 16, 28, 0.88)',
+              background: 'var(--surface-card)',
               border: '1px solid var(--border-subtle)',
             }}
           >

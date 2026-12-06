@@ -284,7 +284,7 @@ export function MiniCalculator({
           style={{
             top: coords.top,
             left: coords.left,
-            background: 'rgba(13, 15, 22, 0.97)',
+            background: 'var(--surface-popover)',
             border: `1px solid ${accentHex}55`,
             boxShadow: `0 22px 48px -12px rgba(0,0,0,0.92), 0 0 24px -6px ${glowRgba}`,
           }}
@@ -321,7 +321,7 @@ export function MiniCalculator({
           <div
             className="mb-2 rounded-xl px-2.5 py-2 text-right"
             style={{
-              background: '#090b10',
+              background: 'var(--surface-input)',
               border: '1px solid rgba(255, 255, 255, 0.07)',
             }}
           >

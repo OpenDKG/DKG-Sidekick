@@ -18,7 +18,7 @@ export function ClipboardAiReview({ state, saving, onSave, onRetry, onDiscard }:
       data-testid="clipboard-ai-review"
       role={state.status === 'error' ? 'alert' : 'status'}
       aria-live="polite"
-      className="rounded-xl border border-white/[0.1] bg-[#17181f] px-2.5 py-2 transition-colors duration-150 motion-safe:animate-[fade-in_140ms_ease-out]"
+      className="rounded-xl border border-white/[0.1] bg-[var(--surface-card)] px-2.5 py-2 transition-colors duration-150 motion-safe:animate-[fade-in_140ms_ease-out]"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="font-mono-axiom flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">

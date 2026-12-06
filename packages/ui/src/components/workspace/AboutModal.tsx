@@ -199,7 +199,7 @@ export function AboutModal({
             onClick={(e) => e.stopPropagation()}
             className="cozy-scroll max-h-[88vh] w-full max-w-[440px] overflow-y-auto rounded-2xl p-4 shadow-2xl"
             style={{
-              background: 'rgba(10, 12, 22, 0.98)',
+              background: 'var(--surface-popover)',
               border: `1px solid ${modeTheme.accentHex}60`,
               boxShadow: `0 22px 54px -14px rgba(0,0,0,0.88), 0 0 28px -8px ${modeTheme.glowRgba}`,
             }}
@@ -217,7 +217,7 @@ export function AboutModal({
                       borderColor: `${modeTheme.accentHex}55`,
                     }}
                   >
-                    v1.2.1
+                    v1.3.0
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--text-muted)]">

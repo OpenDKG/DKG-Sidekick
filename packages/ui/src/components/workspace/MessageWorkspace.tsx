@@ -116,7 +116,7 @@ export function MessageWorkspace({
         <div
           className="inline-flex rounded-xl p-0.5"
           style={{
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
@@ -183,7 +183,7 @@ export function MessageWorkspace({
 
       {/* Empty State or Message Feed */}
       {filteredMessages.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/[0.1] bg-[#17181f]/50 px-4 py-8 text-center">
+        <div className="rounded-2xl border border-dashed border-white/[0.1] bg-[var(--surface-card)]/50 px-4 py-8 text-center">
           <div
             className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl"
             style={{ background: theme.softTintRgba, color: theme.accentHex }}
@@ -238,7 +238,7 @@ export function MessageWorkspace({
                 transition={prefersReducedMotion ? { duration: 0 } : SPRING_COZY}
                 className="group min-w-0 rounded-2xl px-3 py-2.5"
                 style={{
-                  background: '#17181f',
+                  background: 'var(--surface-card)',
                   border: `1px solid ${
                     !sentByMe && item.status === 'active'
                       ? `${theme.accentHex}55`

@@ -151,13 +151,13 @@ const STATUS_BADGES: Record<
   { label: string; bg: string; fg: string }
 > = {
   queued: { label: 'Queued', bg: 'rgba(148,163,184,0.18)', fg: '#cbd5e1' },
-  awaiting_approval: { label: 'HITL Approval', bg: 'rgba(251,191,36,0.22)', fg: '#fbbf24' },
-  accepted: { label: 'Accepted', bg: 'rgba(56,189,248,0.20)', fg: '#38bdf8' },
-  running: { label: 'Running', bg: 'rgba(167,139,250,0.24)', fg: '#a78bfa' },
-  completed: { label: 'Completed', bg: 'rgba(52,211,153,0.22)', fg: '#34d399' },
-  failed: { label: 'Failed', bg: 'rgba(251,113,133,0.22)', fg: '#fb7185' },
-  circuit_broken: { label: 'Circuit Broken', bg: 'rgba(251,113,133,0.26)', fg: '#fb7185' },
-  rejected: { label: 'Rejected', bg: 'rgba(148,163,184,0.16)', fg: '#94a3b8' },
+  awaiting_approval: { label: 'Needs Approval', bg: 'rgba(251,191,36,0.22)', fg: '#d97706' },
+  accepted: { label: 'Accepted', bg: 'rgba(56,189,248,0.20)', fg: '#0284c7' },
+  running: { label: 'Running', bg: 'rgba(167,139,250,0.24)', fg: '#7c3aed' },
+  completed: { label: 'Done', bg: 'rgba(52,211,153,0.22)', fg: '#059669' },
+  failed: { label: 'Failed', bg: 'rgba(251,113,133,0.22)', fg: '#e11d48' },
+  circuit_broken: { label: 'Stopped (Safety)', bg: 'rgba(251,113,133,0.26)', fg: '#e11d48' },
+  rejected: { label: 'Declined', bg: 'rgba(148,163,184,0.16)', fg: '#64748b' },
 };
 
 /** Finished runs say why they ended (timed out, cancelled, interrupted by a restart, ...). */
@@ -195,6 +195,7 @@ export function HandoffWorkspace({
   const [maxSteps, setMaxSteps] = usePersistedDraft('handoff:maxSteps', 15);
   const [requireApproval, setRequireApproval] = usePersistedDraft('handoff:requireApproval', true);
   const [composerOpen, setComposerOpen] = usePersistedDraft('handoff:composerOpen', items.length === 0);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const userToggledComposerRef = useRef(false);
 
   const [expandedItemIds, setExpandedItemIds] = useState<Record<string, boolean>>({});
@@ -625,10 +626,13 @@ export function HandoffWorkspace({
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="mt-2.5 border-t border-white/[0.08] pt-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <Bot size={14} style={{ color: theme.accentHex }} className="shrink-0" />
+              <div className="mt-2.5 border-t pt-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                {/* Clean Row 1: Pick Assistant / Teammate + Collapsible Options */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      To
+                    </span>
                     <TeamRecipientPicker
                       mode="handoff"
                       allowPrivate={false}
@@ -642,146 +646,117 @@ export function HandoffWorkspace({
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={!instructions.trim() || scanning}
-                      onClick={() => void handleQuickScan()}
-                      title="Scan instructions with Umanitek Blackbox Guard"
-                      className="font-mono-axiom inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-slate-200 transition hover:bg-white/[0.12] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-                      style={{ border: '1px solid var(--border-subtle)' }}
-                    >
-                      <ScanSearch size={10} />
-                      <span>{scanning ? 'Scanning…' : 'Scan'}</span>
-                    </button>
-
-                    <label className="font-mono-axiom flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
-                      <span>maxSteps:</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={50}
-                        value={maxSteps}
-                        onChange={(e) =>
-                          setMaxSteps(Math.max(1, Math.min(50, Number(e.target.value) || 15)))
-                        }
-                        className="w-11 rounded-md bg-[var(--surface-input)] px-1.5 py-0.5 text-center text-[var(--text-primary)] focus:outline-none"
-                        style={{ border: '1px solid var(--border-subtle)' }}
-                      />
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={() => setRequireApproval((v) => !v)}
-                      className="font-mono-axiom cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                      style={{
-                        background: requireApproval ? theme.softTintRgba : 'var(--surface-chip)',
-                        color: requireApproval ? theme.accentHex : 'var(--text-muted)',
-                        border: `1px solid ${requireApproval ? `${theme.accentHex}55` : 'var(--border-subtle)'}`,
-                      }}
-                    >
-                      {requireApproval ? 'Ask receiver to approve' : 'Receiver decides'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Target & Routing Preview Bar */}
-                <div
-                  className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl px-2 py-1.5"
-                  style={{
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <span
-                    className="font-mono-axiom inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
-                    style={
-                      hasRemoteTarget
-                        ? {
-                            background: 'rgba(167,139,250,0.18)',
-                            color: '#c4b5fd',
-                            border: '1px solid rgba(167,139,250,0.45)',
-                          }
-                        : {
-                            background: 'rgba(52,211,153,0.16)',
-                            color: '#34d399',
-                            border: '1px solid rgba(52,211,153,0.42)',
-                          }
-                    }
-                    title={routingLabel}
+                  <button
+                    type="button"
+                    onClick={() => setOptionsOpen((v) => !v)}
+                    aria-expanded={optionsOpen}
+                    className="btn-2030-glass inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold"
+                    style={{ color: 'var(--text-secondary)' }}
                   >
-                    {hasRemoteTarget ? <Globe size={9} /> : <Lock size={9} />}
-                    <span>{hasRemoteTarget ? 'Encrypted Team SWM' : 'Local Only'}</span>
-                  </span>
-
-                  {previewRecipients.map((ref, idx) => {
-                    const role = roleForRecipient(ref);
-                    const localRun = isLocalRecipient(ref);
-                    return (
-                      <span
-                        key={`${ref.kind}-${ref.actorId ?? ref.handle}-${idx}`}
-                        className="inline-flex min-w-0 items-center gap-1 rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-slate-200"
-                        title={`${ref.displayName || ref.handle} · ${role.label}`}
-                      >
-                        {ref.kind === 'team' ? (
-                          <Users size={9} style={{ color: theme.accentHex }} className="shrink-0" />
-                        ) : ref.kind === 'agent' ? (
-                          <Bot size={9} style={{ color: theme.accentHex }} className="shrink-0" />
-                        ) : (
-                          <User size={9} style={{ color: theme.accentHex }} className="shrink-0" />
-                        )}
-                        <span className="max-w-[110px] truncate">
-                          {ref.displayName || ref.handle}
-                        </span>
-                        <span className="font-mono-axiom shrink-0 rounded bg-white/[0.08] px-1 py-0.5 text-[8px] font-bold uppercase tracking-wide text-slate-400">
-                          {role.label}
-                          {role.runtime ? ` · ${role.runtime}` : ''}
-                        </span>
-                        {ref.kind === 'agent' && (
-                          <span
-                            className="font-mono-axiom shrink-0 rounded px-1 py-0.5 text-[8px] font-semibold"
-                            style={
-                              localRun
-                                ? { background: 'rgba(52,211,153,0.16)', color: '#34d399' }
-                                : { background: 'rgba(167,139,250,0.18)', color: '#c4b5fd' }
-                            }
-                          >
-                            {localRun ? 'Runs Locally on This PC' : 'Remote Encrypted SWM Handoff'}
-                          </span>
-                        )}
-                      </span>
-                    );
-                  })}
-
-                  {hiddenRecipientCount > 0 && (
-                    <span className="font-mono-axiom shrink-0 rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-slate-400">
-                      +{hiddenRecipientCount} more
-                    </span>
-                  )}
-
-                  <span className="font-mono-axiom ml-auto shrink-0 text-[9px] font-semibold text-[var(--text-muted)]">
-                    {routingLabel}
-                  </span>
+                    <span>Options</span>
+                    {optionsOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                  </button>
                 </div>
 
+                {/* Main Task Input (clean & spacious) */}
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={instructions}
                   onChange={(e) => {
                     setInstructions(e.target.value);
                     if (dispatchError) setDispatchError(null);
                     if (scanResult) setScanResult(null);
                   }}
-                  placeholder="Delegate instructions (e.g. Run unit tests & summarize failures)…"
-                  className="mt-2 w-full resize-none rounded-xl bg-[var(--surface-input)] p-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  placeholder="Describe what you want your AI assistant or teammate to do…"
+                  className="mt-2.5 w-full resize-none rounded-xl bg-[var(--surface-input)] p-2.5 text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                   style={{ border: '1px solid var(--border-subtle)' }}
                 />
+
+                {/* Progressive Disclosure: Advanced Guard, Limits & Routing */}
+                {optionsOpen && (
+                  <div
+                    className="mt-2 space-y-2 rounded-xl p-2.5"
+                    style={{
+                      background: 'var(--surface-input)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={!instructions.trim() || scanning}
+                          onClick={() => void handleQuickScan()}
+                          title="Scan instructions with Safety Shield"
+                          className="btn-2030-glass inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          <ScanSearch size={11} />
+                          <span>{scanning ? 'Scanning…' : 'Safety Scan'}</span>
+                        </button>
+
+                        <label className="flex items-center gap-1 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                          <span>Max steps:</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={maxSteps}
+                            onChange={(e) =>
+                              setMaxSteps(Math.max(1, Math.min(50, Number(e.target.value) || 15)))
+                            }
+                            className="w-11 rounded-lg bg-[var(--surface-card)] px-1.5 py-0.5 text-center text-[var(--text-primary)] focus:outline-none"
+                            style={{ border: '1px solid var(--border-subtle)' }}
+                          />
+                        </label>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setRequireApproval((v) => !v)}
+                        className="cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition"
+                        style={{
+                          background: requireApproval ? theme.softTintRgba : 'var(--surface-card)',
+                          color: requireApproval ? theme.accentHex : 'var(--text-muted)',
+                          border: `1px solid ${requireApproval ? `${theme.accentHex}55` : 'var(--border-subtle)'}`,
+                        }}
+                      >
+                        {requireApproval ? 'Require approval' : 'Receiver decides'}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-400">
+                        {hasRemoteTarget ? <Globe size={9} /> : <Lock size={9} />}
+                        <span>{hasRemoteTarget ? 'Encrypted Cloud Relay' : 'Local Only'}</span>
+                      </span>
+                      {previewRecipients.map((ref, idx) => (
+                        <span
+                          key={`${ref.kind}-${ref.actorId ?? ref.handle}-${idx}`}
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium"
+                          style={{ background: 'var(--surface-card)', color: 'var(--text-secondary)' }}
+                        >
+                          {ref.kind === 'team' ? (
+                            <Users size={9} style={{ color: theme.accentHex }} />
+                          ) : ref.kind === 'agent' ? (
+                            <Bot size={9} style={{ color: theme.accentHex }} />
+                          ) : (
+                            <User size={9} style={{ color: theme.accentHex }} />
+                          )}
+                          <span>{ref.displayName || ref.handle}</span>
+                        </span>
+                      ))}
+                      {hiddenRecipientCount > 0 && <span>+{hiddenRecipientCount} more</span>}
+                      <span className="ml-auto font-medium">{routingLabel}</span>
+                    </div>
+                  </div>
+                )}
 
                 {scanResult && scanVerdictBadge && (
                   <div
                     className="mt-2 rounded-xl p-2"
                     style={{
-                      background: '#111216',
+                      background: 'var(--surface-popover)',
                       border: `1px solid ${scanVerdictBadge.border}`,
                     }}
                   >
@@ -1020,7 +995,7 @@ export function HandoffWorkspace({
                     <div className="mt-2.5 space-y-2.5">
                       {fullInstructions && (
                         <div
-                          className="rounded-xl bg-[#111216] p-2.5"
+                          className="rounded-xl bg-[var(--surface-card)] p-2.5"
                           style={{ border: '1px solid rgba(255,255,255,0.08)' }}
                         >
                           <div className="font-mono-axiom mb-1 text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
@@ -1034,7 +1009,7 @@ export function HandoffWorkspace({
 
                       {run?.output && (
                         <div
-                          className="rounded-xl bg-[#111216] p-2.5"
+                          className="rounded-xl bg-[var(--surface-card)] p-2.5"
                           style={{ border: '1px solid rgba(52,211,153,0.32)' }}
                         >
                           <div className="mb-1.5 flex items-center justify-between gap-2">

@@ -283,7 +283,7 @@ export function CommandPalette({
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[82%] w-full flex-col overflow-hidden rounded-2xl shadow-2xl"
         style={{
-          background: 'rgba(10, 12, 22, 0.97)',
+          background: 'var(--surface-popover)',
           border: `1px solid ${modeTheme.accentHex}55`,
           boxShadow: `0 20px 50px -12px rgba(0,0,0,0.8), 0 0 28px -8px ${modeTheme.glowRgba}`,
         }}

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { WORKSPACE_MODES, type UiCustomization, type WorkspaceMode } from '@dkg-mini/shared';
 import { getIconShapeStyle, resolveModeTheme, SPRING_TAB } from '../../lib/theme';
+import { UiThemeContext } from '../../lib/customizationContext';
 import { playClickTick } from '../../lib/sound';
 import { cn } from '../../lib/cn';
 import { MODE_ICON_MAP } from '../animated-icons';
@@ -25,6 +26,8 @@ export function ModeBar({
   onSelectMode,
 }: ModeBarProps) {
   const [hoveredMode, setHoveredMode] = useState<WorkspaceMode | null>(null);
+  const surfaceTheme = useContext(UiThemeContext);
+  const isLightSurface = surfaceTheme !== 'midnight';
   const shapeStyle = getIconShapeStyle(customization.iconShape);
   // <MotionConfig> does not stop shared-layout travel, so drop the shared id: the highlight
   // then fades in on the chosen tab instead of sliding to it.
@@ -36,16 +39,18 @@ export function ModeBar({
       aria-label="Workspace modes"
       aria-orientation="horizontal"
       className={cn(
-        'grid grid-cols-7 gap-0.5 rounded-[18px] p-1 cozy-morph',
+        'grid grid-cols-7 gap-0.5 rounded-[22px] p-1 cozy-morph',
         variant === 'mobile-bottom' ? 'w-full' : '',
       )}
       style={{
-        background: '#111216',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
+        background: 'var(--surface-dock)',
+        border: '1px solid var(--border-subtle)',
+        boxShadow: 'var(--specular-top), 0 8px 24px -10px rgba(0, 0, 0, 0.25)',
+        backdropFilter: 'blur(24px) saturate(180%)',
       }}
     >
       {WORKSPACE_MODES.map((mode) => {
-        const theme = resolveModeTheme(mode, customization);
+        const theme = resolveModeTheme(mode, customization, isLightSurface);
         const Icon = MODE_ICON_MAP[mode];
         const active = activeMode === mode;
         const hovered = hoveredMode === mode;
@@ -70,7 +75,7 @@ export function ModeBar({
               'relative flex cursor-pointer flex-col items-center justify-center gap-1 py-1.5 px-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
               active
                 ? 'text-white'
-                : 'text-slate-400 hover:text-slate-100',
+                : 'text-slate-300 hover:text-white',
             )}
             title={`${theme.label} — ${theme.description}`}
           >
@@ -89,9 +94,9 @@ export function ModeBar({
                 className="absolute inset-0"
                 style={{
                   ...shapeStyle,
-                  background: `linear-gradient(160deg, ${theme.accentHex}24, #17181f 85%)`,
-                  border: `1px solid ${theme.accentHex}66`,
-                  boxShadow: `0 0 18px -4px ${theme.glowRgba}`,
+                  background: `linear-gradient(160deg, ${theme.accentHex}2e, var(--surface-card-hover) 88%)`,
+                  border: `1px solid ${theme.accentHex}70`,
+                  boxShadow: `var(--specular-top), 0 4px 16px -4px ${theme.glowRgba}`,
                 }}
               />
             )}

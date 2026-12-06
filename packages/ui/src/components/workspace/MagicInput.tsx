@@ -38,7 +38,8 @@ import {
   type Visibility,
   type WorkspaceMode,
 } from '@dkg-mini/shared';
-import { resolveModeTheme, SPRING_COZY } from '../../lib/theme';
+import { SPRING_COZY } from '../../lib/theme';
+import { useResolvedModeTheme } from '../../lib/customizationContext';
 import { cn } from '../../lib/cn';
 import { AiAssistBar } from './AiAssistBar';
 
@@ -210,7 +211,7 @@ export function MagicInput({
   const pttHeldRef = useRef(false);
   const suppressNextClickRef = useRef(false);
 
-  const modeTheme = resolveModeTheme(activeMode, customization);
+  const modeTheme = useResolvedModeTheme(activeMode, customization);
   const visInfo = VISIBILITY_OPTIONS.find((v) => v.value === visibility) ?? VISIBILITY_OPTIONS[0];
   const VisIcon = visInfo.icon;
 
@@ -254,7 +255,7 @@ export function MagicInput({
   }, []);
 
   const placeholderByMode: Record<WorkspaceMode, string> = {
-    note: 'Type a note, math (24*7), 250 EUR in RSD, time in Tokyo, or /captures…',
+    note: 'Type a note, math (24*7), 250 EUR in USD, time in Tokyo, or /captures…',
     sticky: 'Quick desk sticky — color & pin it to your board…',
     reminder: 'Remind me in 1m (or tomorrow at 10:00) to review auth PR…',
     plan: 'Draft a checklist: 1. Audit endpoints 2. Run tests…',
@@ -727,7 +728,7 @@ export function MagicInput({
     <div
       className="relative rounded-[20px] p-2.5 cozy-morph"
       style={{
-        background: '#17181f',
+        background: 'var(--surface-card)',
         border: `1px solid ${focused || voiceActive ? `${modeTheme.accentHex}88` : 'rgba(255, 255, 255, 0.08)'}`,
         boxShadow:
           focused || voiceActive
@@ -1025,23 +1026,19 @@ export function MagicInput({
         </p>
       )}
 
-      {/* Bottom toolbar: + DropShelf + Recipient + DKG Layer + Voice + Crisp White Send */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 gap-y-1.5 border-t border-white/[0.08] pt-2">
-        <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-1">
+      {/* Bottom toolbar: + DropShelf + Recipient + DKG Layer + Voice + Crisp Send (single balanced row) */}
+      <div className="mt-2 flex flex-nowrap items-center justify-between gap-1.5 border-t border-white/[0.08] pt-2">
+        <div className="relative flex min-w-0 flex-1 flex-nowrap items-center gap-1">
           {/* Clean + DropShelf trigger */}
           <button
             type="button"
             onClick={onToggleDropShelf}
             title="Toggle Drop Shelf (Files, EXIF Strip, PNG↔WebP)"
-            className={cn(
-              'inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition',
-              dropShelfOpen
-                ? 'text-slate-950'
-                : 'text-slate-300 hover:bg-white/10 hover:text-white',
-            )}
+            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:opacity-90"
             style={{
-              background: dropShelfOpen ? modeTheme.accentHex : 'rgba(255, 255, 255, 0.06)',
-              border: `1px solid ${dropShelfOpen ? modeTheme.accentHex : 'rgba(255, 255, 255, 0.08)'}`,
+              background: dropShelfOpen ? modeTheme.accentHex : 'var(--surface-chip)',
+              border: `1px solid ${dropShelfOpen ? modeTheme.accentHex : 'var(--border-subtle)'}`,
+              color: dropShelfOpen ? '#ffffff' : 'var(--text-primary)',
             }}
           >
             <Plus size={13} className={cn('transition-transform', dropShelfOpen && 'rotate-45')} />
@@ -1055,10 +1052,12 @@ export function MagicInput({
               setVisibilityMenuOpen(false);
               setRecipientMenuOpen((o) => !o);
             }}
-            className="inline-flex h-7 min-w-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-slate-200 transition hover:text-white"
+            title="Choose recipient (Me, Team, Humans, or Agents)"
+            className="inline-flex h-7 min-w-0 shrink cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium transition hover:opacity-95"
             style={{
-              background: recipientMenuOpen ? modeTheme.softTintRgba : 'rgba(255, 255, 255, 0.06)',
-              border: `1px solid ${recipientMenuOpen ? `${modeTheme.accentHex}70` : 'rgba(255, 255, 255, 0.08)'}`,
+              background: recipientMenuOpen ? modeTheme.softTintRgba : 'var(--surface-chip)',
+              border: `1px solid ${recipientMenuOpen ? `${modeTheme.accentHex}70` : 'var(--border-subtle)'}`,
+              color: 'var(--text-primary)',
             }}
           >
             {selectedRecipient.kind === 'self' ? (
@@ -1070,18 +1069,18 @@ export function MagicInput({
             ) : (
               <User size={11} style={{ color: modeTheme.accentHex }} className="shrink-0" />
             )}
-            <span className="max-w-[96px] truncate">
+            <span className="max-w-[74px] truncate">
               {selectedRecipients && selectedRecipients.length > 1
                 ? `${selectedRecipients[0].displayName || selectedRecipients[0].handle} +${selectedRecipients.length - 1}`
                 : selectedRecipient.kind === 'self'
-                  ? 'Only Me'
+                  ? 'Me'
                   : selectedRecipient.kind === 'team'
-                    ? 'Team SWM'
+                    ? 'Team'
                     : selectedRecipient.handle}
             </span>
             <ChevronDown
-              size={11}
-              className={cn('shrink-0 opacity-65 transition-transform', recipientMenuOpen && 'rotate-180')}
+              size={10}
+              className={cn('shrink-0 opacity-75 transition-transform', recipientMenuOpen && 'rotate-180')}
             />
           </button>
 
@@ -1094,15 +1093,17 @@ export function MagicInput({
               setVisibilityMenuOpen((o) => !o);
             }}
             title={`${visInfo.label}: ${visInfo.hint} (click to choose)`}
-            className="font-mono-axiom inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-medium transition hover:opacity-95"
+            className="font-mono-axiom inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 text-[10px] font-semibold transition hover:opacity-95"
             style={{
               background:
                 visibility === 'private' && !visibilityMenuOpen
-                  ? 'rgba(255, 255, 255, 0.06)'
+                  ? 'var(--surface-chip)'
                   : `${modeTheme.accentHex}22`,
-              border: `1px solid ${visibility === 'private' && !visibilityMenuOpen ? 'rgba(255, 255, 255, 0.08)' : `${modeTheme.accentHex}66`}`,
+              border: `1px solid ${visibility === 'private' && !visibilityMenuOpen ? 'var(--border-subtle)' : `${modeTheme.accentHex}66`}`,
               color:
-                visibility === 'private' && !visibilityMenuOpen ? '#cbd5e1' : modeTheme.accentHex,
+                visibility === 'private' && !visibilityMenuOpen
+                  ? 'var(--text-secondary)'
+                  : modeTheme.accentHex,
             }}
           >
             {VisIcon ? <VisIcon size={10} /> : <Eye size={10} />}
@@ -1131,7 +1132,7 @@ export function MagicInput({
                       left: recipientCoords.left,
                       width: recipientCoords.width,
                       maxHeight: recipientCoords.maxHeight,
-                      background: '#111216',
+                      background: 'var(--surface-popover)',
                       border: `1px solid ${modeTheme.accentHex}55`,
                       boxShadow: `0 20px 48px -10px rgba(0,0,0,0.9), 0 0 22px -6px ${modeTheme.glowRgba}`,
                     }}
@@ -1515,7 +1516,7 @@ export function MagicInput({
                       left: visibilityCoords.left,
                       width: visibilityCoords.width,
                       maxHeight: visibilityCoords.maxHeight,
-                      background: '#111216',
+                      background: 'var(--surface-popover)',
                       border: `1px solid ${modeTheme.accentHex}55`,
                       boxShadow: `0 20px 48px -10px rgba(0,0,0,0.9), 0 0 22px -6px ${modeTheme.glowRgba}`,
                     }}
@@ -1572,9 +1573,9 @@ export function MagicInput({
             title={aiPanelOpen ? 'Hide AI Assist' : 'AI Assist (Draft, Polish, Shorter, Expand, Translate)'}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition"
             style={{
-              background: aiPanelOpen ? modeTheme.softTintRgba : 'rgba(255, 255, 255, 0.06)',
-              color: aiPanelOpen ? modeTheme.accentHex : '#cbd5e1',
-              border: `1px solid ${aiPanelOpen ? modeTheme.accentHex : 'rgba(255, 255, 255, 0.08)'}`,
+              background: aiPanelOpen ? modeTheme.softTintRgba : 'var(--surface-chip)',
+              color: aiPanelOpen ? modeTheme.accentHex : 'var(--text-secondary)',
+              border: `1px solid ${aiPanelOpen ? modeTheme.accentHex : 'var(--border-subtle)'}`,
             }}
           >
             <Sparkles size={12} />
@@ -1585,10 +1586,12 @@ export function MagicInput({
             type="button"
             onClick={onToggleVoiceTts}
             title={customization.voiceTtsEnabled ? 'Voice TTS On' : 'Voice TTS Off'}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
-            style={
-              customization.voiceTtsEnabled ? { color: modeTheme.accentHex } : undefined
-            }
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:opacity-90"
+            style={{
+              background: customization.voiceTtsEnabled ? modeTheme.softTintRgba : 'var(--surface-chip)',
+              color: customization.voiceTtsEnabled ? modeTheme.accentHex : 'var(--text-secondary)',
+              border: `1px solid ${customization.voiceTtsEnabled ? modeTheme.accentHex : 'var(--border-subtle)'}`,
+            }}
           >
             {customization.voiceTtsEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
           </button>
@@ -1638,15 +1641,15 @@ export function MagicInput({
             title={voiceActive ? 'Stop Voice Dictation' : 'Voice Mode (Tap to toggle or Hold PTT)'}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition"
             style={{
-              background: voiceActive ? modeTheme.softTintRgba : 'rgba(255, 255, 255, 0.06)',
-              color: voiceActive ? modeTheme.accentHex : '#cbd5e1',
-              border: `1px solid ${voiceActive ? modeTheme.accentHex : 'rgba(255, 255, 255, 0.08)'}`,
+              background: voiceActive ? modeTheme.softTintRgba : 'var(--surface-chip)',
+              color: voiceActive ? modeTheme.accentHex : 'var(--text-secondary)',
+              border: `1px solid ${voiceActive ? modeTheme.accentHex : 'var(--border-subtle)'}`,
             }}
           >
             {voiceActive ? <MicOff size={13} /> : <Mic size={13} />}
           </button>
 
-          {/* Crisp OpenBot White Circular Send Button */}
+          {/* Crisp Circular Send Button */}
           <motion.button
             type="button"
             disabled={!canSend}
@@ -1663,16 +1666,21 @@ export function MagicInput({
                   : 'Send (Enter)'
             }
             aria-label="Send"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full shadow-sm transition disabled:cursor-not-allowed disabled:opacity-55"
+            style={{
+              background: canSend ? modeTheme.accentHex : 'var(--surface-chip)',
+              color: canSend ? '#ffffff' : 'var(--text-secondary)',
+              border: `1px solid ${canSend ? modeTheme.accentHex : 'var(--border-strong)'}`,
+            }}
           >
             {submitting ? (
               <motion.span
-                className="h-3.5 w-3.5 rounded-full border-2 border-slate-950 border-t-transparent"
+                className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
                 animate={{ rotate: 360 }}
                 transition={{ duration: 0.7, repeat: Infinity, ease: 'linear' }}
               />
             ) : microToolResult?.kind === 'command' ? (
-              <Play size={13} className="fill-slate-950" />
+              <Play size={13} className="fill-current" />
             ) : (
               <ArrowUp size={15} strokeWidth={2.5} />
             )}

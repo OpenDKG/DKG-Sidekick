@@ -384,7 +384,7 @@ export function HarnessesMcpSection({
                         </p>
                       )}
                       {notes && <p className="min-w-0 break-words text-[10px] text-slate-300">{notes}</p>}
-                      <pre className="cozy-scroll max-h-32 overflow-auto rounded-lg border border-white/[0.06] bg-[#07080d] p-2 font-mono-axiom text-[9px] leading-relaxed text-slate-200">
+                      <pre className="cozy-scroll max-h-32 overflow-auto rounded-lg border border-white/[0.06] bg-[var(--surface-input)] p-2 font-mono-axiom text-[9px] leading-relaxed text-slate-200">
                         {h.mcpSnippet}
                       </pre>
                     </div>

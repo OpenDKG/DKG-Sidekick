@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  OPENDKG_LINKS,
   type DkgWikiStatus,
   type GuardMode,
   type ServiceHealthState,
@@ -32,7 +33,28 @@ import type { WikiPromoteResponse } from '../../lib/api';
 import { openExternalUrl } from '../../lib/tauri';
 import { SPRING_COZY } from '../../lib/theme';
 import { useResolvedModeTheme } from '../../lib/customizationContext';
+import { playClickTick, playSuccessChime } from '../../lib/sound';
 import { cn } from '../../lib/cn';
+import {
+  SidekickAudioIcon,
+  SidekickCalcIcon,
+  SidekickCommandIcon,
+  SidekickCropIcon,
+  SidekickDonateIcon,
+  SidekickFolderIcon,
+  SidekickGitHubIcon,
+  SidekickPipIcon,
+  SidekickQuickKeyIcon,
+  SidekickScreenIcon,
+  SidekickTimerIcon,
+  SidekickVideoIcon,
+  SidekickWebsiteIcon,
+  SidekickWikiIcon,
+  SidekickWorldClockIcon,
+} from '../animated-icons/SidekickToolIcons';
+import { FocusTimerPopover } from '../workspace/FocusTimerPopover';
+import { WorldClockPopover } from '../workspace/WorldClockPopover';
+import { QuickUtilsPopover } from '../workspace/QuickUtilsPopover';
 import { normalizeSelection, type CssRect, type NormalizedRegion } from '../../lib/capture';
 import { MiniCalculator } from '../workspace/MiniCalculator';
 
@@ -119,14 +141,14 @@ export function CaptureMenuPopover({
           style={{
             top: coords.top,
             right: coords.right,
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: `1px solid ${theme.accentHex}55`,
             boxShadow: `0 20px 48px -10px rgba(0,0,0,0.9), 0 0 24px -6px ${theme.glowRgba}`,
           }}
         >
           <div className="flex items-center justify-between px-2 py-1">
             <span className="font-mono-axiom text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
-              Vivaldi-Style Capture
+              Screen Capture
             </span>
             <Camera size={11} style={{ color: theme.accentHex }} />
           </div>
@@ -327,7 +349,7 @@ export function AreaSelectionOverlay({
       }}
     >
       {/* Hint Bar at Top */}
-      <div className="pointer-events-none fixed top-4 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-[#111216]/90 px-4 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl">
+      <div className="pointer-events-none fixed top-4 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-[var(--surface-card)]/90 px-4 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl">
         Drag across any area to capture · Press <span className="font-mono-axiom text-slate-300">Esc</span> to cancel
       </div>
 
@@ -353,9 +375,9 @@ export function AreaSelectionOverlay({
         </div>
       )}
 
-      {/* Floating Vivaldi Action Bar */}
+      {/* Floating Capture Action Bar */}
       <div
-        className="fixed bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/15 bg-[#111216]/95 p-2 shadow-2xl backdrop-blur-2xl"
+        className="fixed bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/15 bg-[var(--surface-card)]/95 p-2 shadow-2xl backdrop-blur-2xl"
         onPointerDown={(e) => e.stopPropagation()}
       >
         <button
@@ -579,7 +601,7 @@ function DkgWikiPopover({
           style={{
             top: coords.top,
             left: coords.left,
-            background: 'rgba(13, 15, 22, 0.97)',
+            background: 'var(--surface-popover)',
             border: `1px solid ${accentHex}55`,
             boxShadow: `0 22px 48px -12px rgba(0,0,0,0.92), 0 0 24px -6px ${glowRgba}`,
           }}
@@ -601,7 +623,7 @@ function DkgWikiPopover({
             </button>
           </div>
 
-          <div className="mt-2 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#090b10] px-2.5 py-1.5">
+          <div className="mt-2 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[var(--surface-input)] px-2.5 py-1.5">
             <div className="flex min-w-0 items-center gap-1.5">
               <span
                 className={cn(
@@ -684,13 +706,13 @@ function DkgWikiPopover({
           </button>
 
           {configOpen && (
-            <div className="mt-1.5 space-y-1.5 rounded-xl border border-white/[0.08] bg-[#090b10] p-2">
+            <div className="mt-1.5 space-y-1.5 rounded-xl border border-white/[0.08] bg-[var(--surface-input)] p-2">
               <input
                 type="url"
                 value={wikiUrlInput}
                 onChange={(e) => setWikiUrlInput(e.target.value)}
                 placeholder="http://127.0.0.1:3929"
-                className="font-mono-axiom w-full rounded-lg border border-white/[0.08] bg-[#14161e] px-2 py-1 text-[10px] text-white focus:outline-none"
+                className="font-mono-axiom w-full rounded-lg border border-white/[0.08] bg-[var(--surface-input)] px-2 py-1 text-[10px] text-white focus:outline-none"
               />
               <input
                 type="password"
@@ -699,7 +721,7 @@ function DkgWikiPopover({
                 placeholder={
                   wikiStatus?.hasToken ? 'Token saved (enter to replace)' : 'Optional Bearer token'
                 }
-                className="font-mono-axiom w-full rounded-lg border border-white/[0.08] bg-[#14161e] px-2 py-1 text-[10px] text-white focus:outline-none"
+                className="font-mono-axiom w-full rounded-lg border border-white/[0.08] bg-[var(--surface-input)] px-2 py-1 text-[10px] text-white focus:outline-none"
               />
               <div className="flex items-center gap-1.5">
                 <button
@@ -757,6 +779,7 @@ interface CaptureSideRailProps {
   onOpenSecuritySettings?: () => void;
   onOpenDkgSettings?: () => void;
   onOpenAbout?: () => void;
+  onOpenCommandPalette?: () => void;
   onPromoteToWiki?: () => Promise<WikiPromoteResponse | null>;
   onUpdateWikiSettings?: (payload: {
     url?: string;
@@ -779,7 +802,7 @@ export function CaptureSideRail({
   blackboxHealthState,
   dkgHealthState,
   wikiStatus = null,
-  appVersion = '1.2.0',
+  appVersion = '1.3.0',
   hasUpdateAvailable = false,
   onToggleIncludeAudio,
   onCaptureFullScreen,
@@ -792,6 +815,7 @@ export function CaptureSideRail({
   onOpenSecuritySettings,
   onOpenDkgSettings,
   onOpenAbout,
+  onOpenCommandPalette,
   onPromoteToWiki,
   onUpdateWikiSettings,
   onPopoverOpenChange,
@@ -800,14 +824,47 @@ export function CaptureSideRail({
   const isRecording = capturePillMode === 'recording';
   const isScreenshotPill = capturePillMode === 'screenshot';
 
+  const [hoveredTool, setHoveredTool] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [clockOpen, setClockOpen] = useState(false);
+  const [utilsOpen, setUtilsOpen] = useState(false);
+  const [timerTotalSec, setTimerTotalSec] = useState(25 * 60);
+  const [timerRemainingSec, setTimerRemainingSec] = useState(25 * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
   const calcBtnRef = useRef<HTMLButtonElement | null>(null);
   const wikiBtnRef = useRef<HTMLButtonElement | null>(null);
+  const timerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const clockBtnRef = useRef<HTMLButtonElement | null>(null);
+  const utilsBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeAllToolPopovers = () => {
+    setCalcOpen(false);
+    setWikiOpen(false);
+    setTimerOpen(false);
+    setClockOpen(false);
+    setUtilsOpen(false);
+  };
 
   useEffect(() => {
-    onPopoverOpenChange?.(calcOpen || wikiOpen);
-  }, [calcOpen, wikiOpen, onPopoverOpenChange]);
+    onPopoverOpenChange?.(calcOpen || wikiOpen || timerOpen || clockOpen || utilsOpen);
+  }, [calcOpen, wikiOpen, timerOpen, clockOpen, utilsOpen, onPopoverOpenChange]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => {
+      setTimerRemainingSec((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          playSuccessChime();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
 
   const guardActive = String(guardMode) !== 'off';
   // #116: first run — daemon is reachable but no DKG node has been configured yet.
@@ -836,57 +893,101 @@ export function CaptureSideRail({
   return (
     <aside
       aria-label="Capture tools rail"
-      className="select-none-chrome relative z-10 flex w-[38px] shrink-0 flex-col items-center justify-between border-r border-white/[0.07] bg-[#0c0d11]/90 py-2.5 backdrop-blur-xl"
+      className="select-none-chrome relative z-30 flex w-[42px] shrink-0 flex-col items-center justify-between border-r py-2.5 backdrop-blur-xl transition-colors duration-300"
+      style={{
+        background: 'var(--surface-rail)',
+        borderColor: 'var(--border-subtle)',
+      }}
     >
-      <div className="flex flex-col items-center gap-1.5">
+      <div className="scrollbar-none flex min-h-0 flex-col items-center gap-1 overflow-y-auto px-0.5">
         <span
-          className="font-mono-axiom mb-0.5 text-[7px] font-bold uppercase tracking-[0.14em] text-slate-500"
-          title="Capture Tools"
+          className="mb-0.5 text-[8px] font-bold uppercase tracking-[0.12em] opacity-60"
+          style={{ color: 'var(--text-muted)' }}
+          title="Quick Tools & Capture"
         >
-          CAP
+          Tools
         </span>
 
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            onClick={() => {
+              playClickTick();
+              onOpenCommandPalette();
+            }}
+            onMouseEnter={() => setHoveredTool('cmd')}
+            onMouseLeave={() => setHoveredTool(null)}
+            aria-label="Quick command search (Ctrl+K)"
+            title="Quick Command Search (Ctrl+K)"
+            className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            <SidekickCommandIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'cmd'} />
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={onCaptureFullScreen}
+          onClick={() => {
+            playClickTick();
+            onCaptureFullScreen();
+          }}
+          onMouseEnter={() => setHoveredTool('screen')}
+          onMouseLeave={() => setHoveredTool(null)}
           aria-label="Capture full screen PNG"
           title="Capture Full Screen (PNG)"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+          style={{ color: 'var(--text-secondary)' }}
         >
-          <Monitor size={13} style={{ color: theme.accentHex }} />
+          <SidekickScreenIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'screen'} />
         </button>
 
         <button
           type="button"
-          onClick={onStartAreaSelection}
+          onClick={() => {
+            playClickTick();
+            onStartAreaSelection();
+          }}
+          onMouseEnter={() => setHoveredTool('crop')}
+          onMouseLeave={() => setHoveredTool(null)}
           aria-label="Select area screenshot"
           title="Select Area (Mouse Drag)"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+          style={{ color: 'var(--text-secondary)' }}
         >
-          <Crop size={13} style={{ color: theme.accentHex }} />
+          <SidekickCropIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'crop'} />
         </button>
 
-        <div className="my-0.5 h-px w-4 bg-white/[0.08]" />
+        <div className="my-0.5 h-px w-4 shrink-0" style={{ background: 'var(--border-subtle)' }} />
 
         <button
           type="button"
-          onClick={isRecording ? onStopScreenRecording : onStartScreenRecording}
+          onClick={() => {
+            playClickTick();
+            if (isRecording) onStopScreenRecording?.();
+            else onStartScreenRecording();
+          }}
+          onMouseEnter={() => setHoveredTool('video')}
+          onMouseLeave={() => setHoveredTool(null)}
           aria-label={isRecording ? 'Stop screen recording' : 'Record screen video'}
           title={isRecording ? 'Stop Recording & Save WebM' : 'Record Screen Video (WebM)'}
           className={cn(
-            'flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border transition',
-            isRecording
-              ? 'animate-pulse border-rose-400/70 bg-rose-500/25 text-rose-200 hover:bg-rose-500/35'
-              : 'border-white/[0.06] bg-white/[0.04] text-rose-300 hover:bg-rose-500/15 hover:text-rose-200',
+            'btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl',
+            isRecording && 'animate-pulse border-rose-400/70 bg-rose-500/20',
           )}
+          style={{ color: isRecording ? '#e11d48' : '#e11d48' }}
         >
-          {isRecording ? <Square size={12} className="fill-current" /> : <Video size={13} />}
+          {isRecording ? (
+            <Square size={12} className="fill-current" />
+          ) : (
+            <SidekickVideoIcon size={14} color="#e11d48" hovered={hoveredTool === 'video'} active={isRecording} />
+          )}
         </button>
 
         {isRecording && (
           <span
             aria-label="Recording duration"
-            className="font-mono-axiom truncate rounded-md border border-rose-400/45 bg-rose-500/20 px-1 py-0.5 text-[8px] font-bold tracking-tight text-rose-200 tabular-nums"
+            className="font-mono-axiom truncate rounded-md border border-rose-400/45 bg-rose-500/20 px-1 py-0.5 text-[8px] font-bold tracking-tight text-rose-400 tabular-nums"
           >
             {formatRecTime(recordingDurationSec)}
           </span>
@@ -894,10 +995,15 @@ export function CaptureSideRail({
 
         <button
           type="button"
-          onClick={onToggleIncludeAudio}
+          onClick={() => {
+            playClickTick();
+            onToggleIncludeAudio();
+          }}
+          onMouseEnter={() => setHoveredTool('audio')}
+          onMouseLeave={() => setHoveredTool(null)}
           aria-label={includeAudio ? 'Disable audio in video recording' : 'Enable audio in video recording'}
           title={`Include Audio in Video: ${includeAudio ? 'ON' : 'OFF'}`}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] transition hover:bg-white/[0.12]"
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
           style={
             includeAudio
               ? {
@@ -905,20 +1011,30 @@ export function CaptureSideRail({
                   background: theme.softTintRgba,
                   color: theme.accentHex,
                 }
-              : { color: '#94a3b8' }
+              : { color: 'var(--text-secondary)' }
           }
         >
-          {includeAudio ? <Volume2 size={13} /> : <VolumeX size={13} />}
+          <SidekickAudioIcon
+            size={14}
+            color={includeAudio ? theme.accentHex : 'currentColor'}
+            active={includeAudio}
+            hovered={hoveredTool === 'audio'}
+          />
         </button>
 
-        <div className="my-0.5 h-px w-4 bg-white/[0.08]" />
+        <div className="my-0.5 h-px w-4 shrink-0" style={{ background: 'var(--border-subtle)' }} />
 
         <button
           type="button"
-          onClick={onToggleScreenshotPill}
+          onClick={() => {
+            playClickTick();
+            onToggleScreenshotPill();
+          }}
+          onMouseEnter={() => setHoveredTool('pip')}
+          onMouseLeave={() => setHoveredTool(null)}
           aria-label="Toggle screenshot pill mode"
           title="Screenshot Pill Mode"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
           style={
             isScreenshotPill
               ? {
@@ -926,36 +1042,98 @@ export function CaptureSideRail({
                   background: theme.softTintRgba,
                   color: theme.accentHex,
                 }
-              : undefined
+              : { color: 'var(--text-secondary)' }
           }
         >
-          <PictureInPicture2 size={13} />
+          <SidekickPipIcon
+            size={14}
+            color={isScreenshotPill ? theme.accentHex : 'currentColor'}
+            active={isScreenshotPill}
+            hovered={hoveredTool === 'pip'}
+          />
         </button>
 
         <button
           type="button"
-          onClick={onOpenCapturesFolder}
+          onClick={() => {
+            playClickTick();
+            onOpenCapturesFolder();
+          }}
+          onMouseEnter={() => setHoveredTool('folder')}
+          onMouseLeave={() => setHoveredTool(null)}
           aria-label="Open captures folder"
           title="Open Captures Folder"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+          style={{ color: 'var(--text-secondary)' }}
         >
-          <FolderOpen size={13} style={{ color: theme.accentHex }} />
+          <SidekickFolderIcon size={14} color={theme.accentHex} hovered={hoveredTool === 'folder'} />
         </button>
 
-        <div className="my-0.5 h-px w-4 bg-white/[0.08]" />
+        <div className="my-0.5 h-px w-4 shrink-0" style={{ background: 'var(--border-subtle)' }} />
+
+        {/* Focus Timer (Pomodoro) Utility */}
+        <button
+          ref={timerBtnRef}
+          type="button"
+          onClick={() => {
+            playClickTick();
+            const next = !timerOpen;
+            closeAllToolPopovers();
+            setTimerOpen(next);
+          }}
+          onMouseEnter={() => setHoveredTool('timer')}
+          onMouseLeave={() => setHoveredTool(null)}
+          aria-label="Open Focus Timer"
+          title={
+            timerRunning
+              ? `Focus Timer running (${Math.ceil(timerRemainingSec / 60)}m left)`
+              : 'Focus Timer (Pomodoro)'
+          }
+          aria-expanded={timerOpen}
+          className="btn-2030-glass relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+          style={
+            timerOpen || timerRunning
+              ? {
+                  borderColor: `${theme.accentHex}66`,
+                  background: theme.softTintRgba,
+                  color: theme.accentHex,
+                }
+              : { color: 'var(--text-secondary)' }
+          }
+        >
+          <SidekickTimerIcon
+            size={14}
+            color={timerOpen || timerRunning ? theme.accentHex : 'currentColor'}
+            active={timerRunning}
+            hovered={hoveredTool === 'timer'}
+            progress={timerTotalSec > 0 ? 1 - timerRemainingSec / timerTotalSec : 0}
+          />
+        </button>
+        {timerRunning && (
+          <span
+            className="font-mono-axiom text-[8px] font-bold tabular-nums"
+            style={{ color: theme.accentHex }}
+          >
+            {Math.ceil(timerRemainingSec / 60)}m
+          </span>
+        )}
 
         {/* Mini Calculator Utility */}
         <button
           ref={calcBtnRef}
           type="button"
           onClick={() => {
-            setWikiOpen(false);
-            setCalcOpen((o) => !o);
+            playClickTick();
+            const next = !calcOpen;
+            closeAllToolPopovers();
+            setCalcOpen(next);
           }}
+          onMouseEnter={() => setHoveredTool('calc')}
+          onMouseLeave={() => setHoveredTool(null)}
           aria-label="Open mini calculator"
           title="Mini Calculator"
           aria-expanded={calcOpen}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
           style={
             calcOpen
               ? {
@@ -963,24 +1141,101 @@ export function CaptureSideRail({
                   background: theme.softTintRgba,
                   color: theme.accentHex,
                 }
-              : undefined
+              : { color: 'var(--text-secondary)' }
           }
         >
-          <Calculator size={13} />
+          <SidekickCalcIcon
+            size={14}
+            color={calcOpen ? theme.accentHex : 'currentColor'}
+            active={calcOpen}
+            hovered={hoveredTool === 'calc'}
+          />
         </button>
 
-        {/* DKG-Wiki Advanced Mode Trigger */}
+        {/* World Clock Utility */}
+        <button
+          ref={clockBtnRef}
+          type="button"
+          onClick={() => {
+            playClickTick();
+            const next = !clockOpen;
+            closeAllToolPopovers();
+            setClockOpen(next);
+          }}
+          onMouseEnter={() => setHoveredTool('clock')}
+          onMouseLeave={() => setHoveredTool(null)}
+          aria-label="Open World Clock"
+          title="World Clock & UTC Timestamp"
+          aria-expanded={clockOpen}
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+          style={
+            clockOpen
+              ? {
+                  borderColor: `${theme.accentHex}66`,
+                  background: theme.softTintRgba,
+                  color: theme.accentHex,
+                }
+              : { color: 'var(--text-secondary)' }
+          }
+        >
+          <SidekickWorldClockIcon
+            size={14}
+            color={clockOpen ? theme.accentHex : 'currentColor'}
+            active={clockOpen}
+            hovered={hoveredTool === 'clock'}
+          />
+        </button>
+
+        {/* Quick Crypto Utilities (Passphrase & UUID Generator) */}
+        <button
+          ref={utilsBtnRef}
+          type="button"
+          onClick={() => {
+            playClickTick();
+            const next = !utilsOpen;
+            closeAllToolPopovers();
+            setUtilsOpen(next);
+          }}
+          onMouseEnter={() => setHoveredTool('utils')}
+          onMouseLeave={() => setHoveredTool(null)}
+          aria-label="Open Quick Key & UUID Generator"
+          title="Passphrase & UUID Generator"
+          aria-expanded={utilsOpen}
+          className="btn-2030-glass flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+          style={
+            utilsOpen
+              ? {
+                  borderColor: `${theme.accentHex}66`,
+                  background: theme.softTintRgba,
+                  color: theme.accentHex,
+                }
+              : { color: 'var(--text-secondary)' }
+          }
+        >
+          <SidekickQuickKeyIcon
+            size={14}
+            color={utilsOpen ? theme.accentHex : 'currentColor'}
+            active={utilsOpen}
+            hovered={hoveredTool === 'utils'}
+          />
+        </button>
+
+        {/* DKG-Wiki Knowledge Layer Trigger (distinct layered constellation icon) */}
         <button
           ref={wikiBtnRef}
           type="button"
           onClick={() => {
-            setCalcOpen(false);
-            setWikiOpen((o) => !o);
+            playClickTick();
+            const next = !wikiOpen;
+            closeAllToolPopovers();
+            setWikiOpen(next);
           }}
-          aria-label="DKG-Wiki Advanced Mode"
-          title="DKG-Wiki (Advanced Mode)"
+          onMouseEnter={() => setHoveredTool('wiki')}
+          onMouseLeave={() => setHoveredTool(null)}
+          aria-label="DKG-Wiki Knowledge Workspace"
+          title="DKG-Wiki Knowledge Workspace"
           aria-expanded={wikiOpen}
-          className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
+          className="btn-2030-glass relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
           style={
             wikiOpen
               ? {
@@ -988,10 +1243,15 @@ export function CaptureSideRail({
                   background: theme.softTintRgba,
                   color: theme.accentHex,
                 }
-              : undefined
+              : { color: 'var(--text-secondary)' }
           }
         >
-          <BookOpen size={13} />
+          <SidekickWikiIcon
+            size={14}
+            color={wikiOpen ? theme.accentHex : 'currentColor'}
+            active={wikiOpen}
+            hovered={hoveredTool === 'wiki'}
+          />
           {wikiStatus?.reachable && (
             <span
               aria-hidden="true"
@@ -1001,34 +1261,54 @@ export function CaptureSideRail({
         </button>
       </div>
 
-      {/* Bottom-left minimalist Blackbox / DKG / version strip */}
+      {/* Bottom-left community links (Donate · Website · GitHub) + version */}
       <div className="flex w-full flex-col items-center gap-1 px-1 pt-2">
         <button
           type="button"
-          onClick={onOpenSecuritySettings ?? onOpenSettings}
-          title={`Blackbox Security Guard (${guardMode}, ${blackboxStateLabel}) — open Security settings`}
-          aria-label={`Blackbox Security Guard: ${guardMode}, ${blackboxStateLabel} — open Security settings`}
-          className="font-mono-axiom flex w-full cursor-pointer items-center justify-center gap-1 rounded-md py-0.5 text-[7px] font-bold tracking-tight text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+          onClick={() => {
+            playClickTick();
+            void openExternalUrl(OPENDKG_LINKS.donateUrl);
+          }}
+          onMouseEnter={() => setHoveredTool('donate')}
+          onMouseLeave={() => setHoveredTool(null)}
+          title="Support OpenDKG (Donate)"
+          aria-label="Support OpenDKG (Donate)"
+          className="btn-2030-glass flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg"
+          style={{ color: '#e11d48' }}
         >
-          <span
-            aria-hidden="true"
-            className={cn('h-1.5 w-1.5 shrink-0 rounded-full', blackboxDotClass)}
-          />
-          <span>BB</span>
+          <SidekickDonateIcon size={12} color="#e11d48" hovered={hoveredTool === 'donate'} />
         </button>
 
         <button
           type="button"
-          onClick={onOpenDkgSettings ?? onOpenSettings}
-          title={`DKG Sync Node (${dkgStatusLabel}, ${dkgStateLabel}) — open Connections settings`}
-          aria-label={`DKG Sync Node: ${dkgStatusLabel}, ${dkgStateLabel} — open Connections settings`}
-          className="font-mono-axiom flex w-full cursor-pointer items-center justify-center gap-1 rounded-md py-0.5 text-[7px] font-bold tracking-tight text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+          onClick={() => {
+            playClickTick();
+            void openExternalUrl(OPENDKG_LINKS.website);
+          }}
+          onMouseEnter={() => setHoveredTool('website')}
+          onMouseLeave={() => setHoveredTool(null)}
+          title="OpenDKG Website (opendkg.org)"
+          aria-label="OpenDKG Website"
+          className="btn-2030-glass flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg"
+          style={{ color: 'var(--text-secondary)' }}
         >
-          <span
-            aria-hidden="true"
-            className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dkgDotClass)}
-          />
-          <span>DKG</span>
+          <SidekickWebsiteIcon size={12} color="currentColor" hovered={hoveredTool === 'website'} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            playClickTick();
+            void openExternalUrl(OPENDKG_LINKS.githubRepo);
+          }}
+          onMouseEnter={() => setHoveredTool('github')}
+          onMouseLeave={() => setHoveredTool(null)}
+          title="OpenDKG on GitHub"
+          aria-label="OpenDKG GitHub Repository"
+          className="btn-2030-glass flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          <SidekickGitHubIcon size={12} color="currentColor" hovered={hoveredTool === 'github'} />
         </button>
 
         <button
@@ -1036,7 +1316,8 @@ export function CaptureSideRail({
           onClick={onOpenAbout}
           title={hasUpdateAvailable ? `DKG-Mini ${shortVersion} · Update available` : `About DKG-Mini (${shortVersion})`}
           aria-label="Open About and Updates modal"
-          className="font-mono-axiom relative flex w-full cursor-pointer items-center justify-center rounded-md py-0.5 text-[8px] font-semibold tracking-tight text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+          className="font-mono-axiom relative mt-0.5 flex w-full cursor-pointer items-center justify-center rounded-md py-0.5 text-[8px] font-semibold tracking-tight transition hover:bg-white/[0.08]"
+          style={{ color: 'var(--text-secondary)' }}
         >
           <span>{shortVersion}</span>
           {hasUpdateAvailable && (
@@ -1068,6 +1349,45 @@ export function CaptureSideRail({
         onClose={() => setWikiOpen(false)}
         onPromoteToWiki={onPromoteToWiki}
         onUpdateWikiSettings={onUpdateWikiSettings}
+      />
+
+      <FocusTimerPopover
+        open={timerOpen}
+        anchorRef={timerBtnRef}
+        accentHex={theme.accentHex}
+        totalSec={timerTotalSec}
+        remainingSec={timerRemainingSec}
+        running={timerRunning}
+        onSelectPreset={(sec) => {
+          setTimerRunning(false);
+          setTimerTotalSec(sec);
+          setTimerRemainingSec(sec);
+        }}
+        onToggleRunning={() => {
+          if (timerRemainingSec === 0) {
+            setTimerRemainingSec(timerTotalSec);
+          }
+          setTimerRunning((r) => !r);
+        }}
+        onReset={() => {
+          setTimerRunning(false);
+          setTimerRemainingSec(timerTotalSec);
+        }}
+        onClose={() => setTimerOpen(false)}
+      />
+
+      <WorldClockPopover
+        open={clockOpen}
+        anchorRef={clockBtnRef}
+        accentHex={theme.accentHex}
+        onClose={() => setClockOpen(false)}
+      />
+
+      <QuickUtilsPopover
+        open={utilsOpen}
+        anchorRef={utilsBtnRef}
+        accentHex={theme.accentHex}
+        onClose={() => setUtilsOpen(false)}
       />
     </aside>
   );

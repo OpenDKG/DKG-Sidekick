@@ -829,7 +829,7 @@ export function PlanWorkspace({
                       {/* Optional Edit Details & Team Sync Drawer (below checklist) */}
                       {isEditOpen && (
                         <div
-                          className="space-y-2 rounded-xl bg-[#111216] p-2.5"
+                          className="space-y-2 rounded-xl bg-[var(--surface-card)] p-2.5"
                           style={{ border: `1px solid ${theme.accentHex}38` }}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -864,7 +864,7 @@ export function PlanWorkspace({
                               }))
                             }
                             placeholder="Plan title…"
-                            className="w-full rounded-lg bg-[#17181f] px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                            className="w-full rounded-lg bg-[var(--surface-card)] px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
                             style={{ border: '1px solid rgba(255,255,255,0.08)' }}
                           />
                           <textarea
@@ -877,7 +877,7 @@ export function PlanWorkspace({
                               }))
                             }
                             placeholder="Detailed plan notes, milestones, or context for teammates…"
-                            className="w-full resize-y rounded-lg bg-[#17181f] px-2.5 py-1.5 text-xs leading-relaxed text-slate-200 focus:outline-none"
+                            className="w-full resize-y rounded-lg bg-[var(--surface-card)] px-2.5 py-1.5 text-xs leading-relaxed text-slate-200 focus:outline-none"
                             style={{ border: '1px solid rgba(255,255,255,0.08)' }}
                           />
                           {onUpdatePlan && (
@@ -925,7 +925,7 @@ export function PlanWorkspace({
                   ...(shareMenuPos.bottom !== undefined ? { bottom: shareMenuPos.bottom } : {}),
                   left: shareMenuPos.left,
                   width: shareMenuPos.width,
-                  background: '#111216',
+                  background: 'var(--surface-popover)',
                   border: `1px solid ${theme.accentHex}55`,
                   boxShadow: `0 20px 48px -10px rgba(0,0,0,0.9), 0 0 22px -6px ${theme.glowRgba}`,
                 }}

@@ -818,7 +818,7 @@ export function IdentityDrawer({
       exit={{ opacity: 0 }}
       className="absolute inset-0 z-40 flex flex-col"
       style={{
-        background: '#111216',
+        background: 'var(--surface-popover)',
       }}
     >
       {/* Header */}
@@ -868,7 +868,7 @@ export function IdentityDrawer({
         <section
           className="rounded-2xl p-3"
           style={{
-            background: '#17181f',
+            background: 'var(--surface-card)',
             border: `1px solid ${
               !isSignedIn
                 ? 'rgba(251, 191, 36, 0.45)'
@@ -932,7 +932,7 @@ export function IdentityDrawer({
           {/* Permanent DKG ID + Key Fingerprint + 1-click Copy ID & Invite Card */}
           {isSignedIn && (
             <div className="mt-2.5 space-y-2">
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-[#111216] px-2.5 py-1.5">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5">
                 <div className="min-w-0">
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
                     Permanent DKG Actor ID
@@ -1002,7 +1002,7 @@ export function IdentityDrawer({
                       'inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[10px] font-semibold transition',
                       sessionSubPanel === 'switch'
                         ? 'border-white bg-white text-slate-950'
-                        : 'border-white/[0.1] bg-[#111216] text-slate-200 hover:text-white',
+                        : 'border-white/[0.1] bg-[var(--surface-card)] text-slate-200 hover:text-white',
                     )}
                   >
                     <ArrowLeftRight size={10} />
@@ -1019,7 +1019,7 @@ export function IdentityDrawer({
                     'inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[10px] font-semibold transition',
                     sessionSubPanel === 'offline'
                       ? 'border-white bg-white text-slate-950'
-                      : 'border-white/[0.1] bg-[#111216] text-slate-300 hover:text-white',
+                      : 'border-white/[0.1] bg-[var(--surface-card)] text-slate-300 hover:text-white',
                   )}
                 >
                   <User size={10} />
@@ -1043,7 +1043,7 @@ export function IdentityDrawer({
 
               {/* 12-Word Recovery Key Reveal Box */}
               {recoveryVisible && recoveryWords.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-amber-400/40 bg-[#111216] p-2.5">
+                <div className="space-y-2 rounded-xl border border-amber-400/40 bg-[var(--surface-card)] p-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       <KeyRound size={12} className="text-amber-300" />
@@ -1074,7 +1074,7 @@ export function IdentityDrawer({
                     {recoveryWords.map((word, index) => (
                       <div
                         key={`${index}-${word}`}
-                        className="font-mono-axiom flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#17181f] px-2 py-1 text-[11px] text-white"
+                        className="font-mono-axiom flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--surface-card)] px-2 py-1 text-[11px] text-white"
                       >
                         <span className="text-[9px] text-slate-500">{index + 1}.</span>
                         <span className="truncate font-semibold">{word}</span>
@@ -1104,7 +1104,7 @@ export function IdentityDrawer({
                   'inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[10px] font-semibold transition',
                   sessionSubPanel === 'switch'
                     ? 'border-white bg-white text-slate-950'
-                    : 'border-white/[0.1] bg-[#111216] text-slate-200 hover:text-white',
+                    : 'border-white/[0.1] bg-[var(--surface-card)] text-slate-200 hover:text-white',
                 )}
               >
                 <ArrowLeftRight size={11} />
@@ -1117,7 +1117,7 @@ export function IdentityDrawer({
                   'inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[10px] font-semibold transition',
                   sessionSubPanel === 'offline'
                     ? 'border-white bg-white text-slate-950'
-                    : 'border-white/[0.1] bg-[#111216] text-slate-300 hover:text-white',
+                    : 'border-white/[0.1] bg-[var(--surface-card)] text-slate-300 hover:text-white',
                 )}
               >
                 <UserPlus size={11} />
@@ -1128,7 +1128,7 @@ export function IdentityDrawer({
 
           {/* Switch User list */}
           {sessionSubPanel === 'switch' && savedAccounts.length > 0 && (
-            <div className="mt-2.5 space-y-1.5 rounded-xl border border-white/[0.08] bg-[#111216] p-2.5">
+            <div className="mt-2.5 space-y-1.5 rounded-xl border border-white/[0.08] bg-[var(--surface-card)] p-2.5">
               <p className="font-mono-axiom text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Switch User · Saved Accounts
               </p>
@@ -1139,7 +1139,7 @@ export function IdentityDrawer({
                 return (
                   <div
                     key={acc.userId}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-[#17181f] px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-card)] px-2.5 py-1.5"
                   >
                     <div className="min-w-0">
                       <p className="flex items-center gap-1 truncate text-[11px] font-semibold text-white">
@@ -1172,7 +1172,7 @@ export function IdentityDrawer({
 
           {/* Offline Local Handle Fallback */}
           {sessionSubPanel === 'offline' && (
-            <div className="mt-2.5 space-y-2.5 rounded-xl border border-white/[0.08] bg-[#111216] p-2.5">
+            <div className="mt-2.5 space-y-2.5 rounded-xl border border-white/[0.08] bg-[var(--surface-card)] p-2.5">
               <div>
                 <p className="font-mono-axiom text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Offline Local Handle
@@ -1186,7 +1186,7 @@ export function IdentityDrawer({
                     value={selfHandle}
                     onChange={(e) => setSelfHandle(e.target.value)}
                     placeholder="@owner"
-                    className="font-mono-axiom rounded-xl bg-[#17181f] px-2.5 py-1.5 text-xs text-white focus:outline-none"
+                    className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white focus:outline-none"
                     style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                   />
                   <input
@@ -1194,7 +1194,7 @@ export function IdentityDrawer({
                     value={selfName}
                     onChange={(e) => setSelfName(e.target.value)}
                     placeholder="Display name"
-                    className="rounded-xl bg-[#17181f] px-2.5 py-1.5 text-xs text-white focus:outline-none"
+                    className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white focus:outline-none"
                     style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                   />
                 </div>
@@ -1218,7 +1218,7 @@ export function IdentityDrawer({
                     value={regHandle}
                     onChange={(e) => setRegHandle(e.target.value)}
                     placeholder="@local_handle"
-                    className="font-mono-axiom rounded-xl bg-[#17181f] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                    className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                     style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                   />
                   <input
@@ -1226,7 +1226,7 @@ export function IdentityDrawer({
                     value={regDisplayName}
                     onChange={(e) => setRegDisplayName(e.target.value)}
                     placeholder="Display Name"
-                    className="rounded-xl bg-[#17181f] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                    className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                     style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                   />
                 </div>
@@ -1247,7 +1247,7 @@ export function IdentityDrawer({
         <section
           className="rounded-2xl p-3"
           style={{
-            background: '#17181f',
+            background: 'var(--surface-card)',
             border: `1px solid ${
               isPermanentVerified ? 'rgba(52, 211, 153, 0.3)' : `${modeTheme.accentHex}55`
             }`,
@@ -1287,7 +1287,7 @@ export function IdentityDrawer({
               </p>
 
               {/* 2-Tab Switcher: Create Handle | Restore (12 Words) */}
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-[#111216] p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-[var(--surface-card)] p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1331,7 +1331,7 @@ export function IdentityDrawer({
                         setErrorMsg(null);
                       }}
                       placeholder="@handle (e.g. @alice)"
-                      className="font-mono-axiom rounded-xl bg-[#111216] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                      className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
                       style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                     />
                     <input
@@ -1339,7 +1339,7 @@ export function IdentityDrawer({
                       value={keyDisplayName}
                       onChange={(e) => setKeyDisplayName(e.target.value)}
                       placeholder="Display Name (optional)"
-                      className="rounded-xl bg-[#111216] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                      className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
                       style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                     />
                   </div>
@@ -1375,7 +1375,7 @@ export function IdentityDrawer({
                       setErrorMsg(null);
                     }}
                     placeholder="Enter your 12-word recovery phrase..."
-                    className="font-mono-axiom w-full resize-none rounded-xl bg-[#111216] px-2.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                    className="font-mono-axiom w-full resize-none rounded-xl bg-[var(--surface-card)] px-2.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none"
                     style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                   />
                   <button
@@ -1401,7 +1401,7 @@ export function IdentityDrawer({
         <section
           className="rounded-2xl p-3"
           style={{
-            background: '#17181f',
+            background: 'var(--surface-card)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
@@ -1441,7 +1441,7 @@ export function IdentityDrawer({
                     setErrorMsg(null);
                   }}
                   placeholder="you@domain.com (any email provider)"
-                  className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                  className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
                   style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                 />
 
@@ -1454,7 +1454,7 @@ export function IdentityDrawer({
                       setErrorMsg(null);
                     }}
                     placeholder="@handle (optional for new)"
-                    className="font-mono-axiom rounded-xl bg-[#111216] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                    className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
                     style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                   />
                   <input
@@ -1462,7 +1462,7 @@ export function IdentityDrawer({
                     value={otpDisplayName}
                     onChange={(e) => setOtpDisplayName(e.target.value)}
                     placeholder="Display Name (optional)"
-                    className="rounded-xl bg-[#111216] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                    className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none"
                     style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                   />
                 </div>
@@ -1487,7 +1487,7 @@ export function IdentityDrawer({
 
               {/* Step 2: Enter 6-digit code */}
               {otpChallenge && (
-                <div className="space-y-2 rounded-xl border border-white/[0.1] bg-[#111216] p-2.5">
+                <div className="space-y-2 rounded-xl border border-white/[0.1] bg-[var(--surface-card)] p-2.5">
                   <div>
                     {otpChallenge.mode === 'login' ? (
                       <p className="text-[11px] font-semibold text-emerald-300">
@@ -1516,7 +1516,7 @@ export function IdentityDrawer({
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
                       placeholder="6-digit code"
-                      className="font-mono-axiom flex-1 rounded-xl bg-[#17181f] px-3 py-1.5 text-center text-sm font-bold tracking-[0.35em] text-white placeholder:text-xs placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none"
+                      className="font-mono-axiom flex-1 rounded-xl bg-[var(--surface-card)] px-3 py-1.5 text-center text-sm font-bold tracking-[0.35em] text-white placeholder:text-xs placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none"
                       style={{ border: `1px solid ${modeTheme.accentHex}66` }}
                     />
                     <button
@@ -1543,7 +1543,7 @@ export function IdentityDrawer({
         <section
           className="rounded-2xl p-3"
           style={{
-            background: '#17181f',
+            background: 'var(--surface-card)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
@@ -1558,7 +1558,7 @@ export function IdentityDrawer({
               {localAgents.map((agent) => (
                 <div
                   key={agent.actorId}
-                  className="flex items-center justify-between rounded-xl bg-[#111216] px-2.5 py-1.5"
+                  className="flex items-center justify-between rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <Bot size={13} style={{ color: modeTheme.accentHex }} />
@@ -1612,7 +1612,7 @@ export function IdentityDrawer({
               value={agentHandle}
               onChange={(e) => setAgentHandle(e.target.value)}
               placeholder="@owner/opencode"
-              className="font-mono-axiom rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
+              className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
               style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
             />
             <select
@@ -1623,7 +1623,7 @@ export function IdentityDrawer({
                 const owner = selfIdentity.handle.replace(/^@/, '');
                 setAgentHandle(`@${owner}/${rt}`);
               }}
-              className="font-mono-axiom rounded-xl bg-[#111216] px-2 py-1.5 text-[11px] text-white focus:outline-none"
+              className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2 py-1.5 text-[11px] text-white focus:outline-none"
               style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
             >
               <option value="opencode">opencode</option>
@@ -1663,7 +1663,7 @@ export function IdentityDrawer({
         <section
           className="rounded-2xl p-3"
           style={{
-            background: '#17181f',
+            background: 'var(--surface-card)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
@@ -1674,7 +1674,7 @@ export function IdentityDrawer({
           </div>
 
           {/* Method selector pills */}
-          <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#111216] p-1">
+          <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[var(--surface-card)] p-1">
             {(
               [
                 { id: 'email', label: 'Local Placeholder' },
@@ -1707,7 +1707,7 @@ export function IdentityDrawer({
                 value={friendEmail}
                 onChange={(e) => setFriendEmail(e.target.value)}
                 placeholder="friend@example.com (label only)"
-                className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                 style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
               />
               <div className="grid grid-cols-2 gap-1.5">
@@ -1716,7 +1716,7 @@ export function IdentityDrawer({
                   value={friendHandle}
                   onChange={(e) => setFriendHandle(e.target.value)}
                   placeholder="@handle (optional)"
-                  className="font-mono-axiom rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                  className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                   style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                 />
                 <input
@@ -1724,7 +1724,7 @@ export function IdentityDrawer({
                   value={friendName}
                   onChange={(e) => setFriendName(e.target.value)}
                   placeholder="Name (optional)"
-                  className="rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                  className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                   style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                 />
               </div>
@@ -1746,7 +1746,7 @@ export function IdentityDrawer({
                 <select
                   value={manualKind}
                   onChange={(e) => setManualKind(e.target.value as ActorKind)}
-                  className="rounded-xl bg-[#111216] px-2 py-1.5 text-[11px] text-white focus:outline-none"
+                  className="rounded-xl bg-[var(--surface-card)] px-2 py-1.5 text-[11px] text-white focus:outline-none"
                   style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                 >
                   <option value="human">Human</option>
@@ -1757,7 +1757,7 @@ export function IdentityDrawer({
                   value={manualHandle}
                   onChange={(e) => setManualHandle(e.target.value)}
                   placeholder={manualKind === 'human' ? '@teammate' : '@teammate/opencode'}
-                  className="font-mono-axiom flex-1 rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
+                  className="font-mono-axiom flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
                   style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                 />
               </div>
@@ -1767,7 +1767,7 @@ export function IdentityDrawer({
                   value={manualName}
                   onChange={(e) => setManualName(e.target.value)}
                   placeholder="Display name (optional)"
-                  className="flex-1 rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
+                  className="flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
                   style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                 />
                 <button
@@ -1791,7 +1791,7 @@ export function IdentityDrawer({
                   value={inviteUri}
                   onChange={(e) => setInviteUri(e.target.value)}
                   placeholder="Paste dkgmini://actor/... OR raw DKG ID (dkgm_u_... / dkgm_a_...)"
-                  className="font-mono-axiom flex-1 rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
+                  className="font-mono-axiom flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
                   style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                 />
                 <button
@@ -1817,7 +1817,7 @@ export function IdentityDrawer({
                       value={rawIdDisplayName}
                       onChange={(e) => setRawIdDisplayName(e.target.value)}
                       placeholder="Display Name (optional)"
-                      className="rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                      className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                       style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                     />
                     <input
@@ -1825,7 +1825,7 @@ export function IdentityDrawer({
                       value={rawIdHandle}
                       onChange={(e) => setRawIdHandle(e.target.value)}
                       placeholder="@handle (optional)"
-                      className="font-mono-axiom rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                      className="font-mono-axiom rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                       style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
                     />
                   </div>
@@ -1863,7 +1863,7 @@ export function IdentityDrawer({
                   'flex items-center justify-between rounded-xl px-2.5 py-1.5',
                   c.blocked
                     ? 'border border-rose-400/25 bg-rose-500/[0.06] opacity-80'
-                    : 'bg-[#111216]',
+                    : 'bg-[var(--surface-card)]',
                 )}
               >
                 <div className="flex min-w-0 items-center gap-2">

@@ -301,7 +301,7 @@ export function DropShelf({
       exit={{ opacity: 0, y: 14, transition: SHELF_EXIT }}
       className="cozy-scroll absolute inset-x-0 bottom-0 max-h-[300px] overflow-y-auto rounded-2xl p-2.5 cozy-morph"
       style={{
-        background: '#0c0f1c',
+        background: 'var(--surface-card)',
         border: `1px solid ${dragOver ? modeTheme.accentHex : `${modeTheme.accentHex}45`}`,
         boxShadow: dragOver ? `0 0 18px ${modeTheme.glowRgba}` : 'none',
       }}

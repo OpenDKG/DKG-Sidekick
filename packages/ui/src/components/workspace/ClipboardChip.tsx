@@ -172,7 +172,7 @@ export function ClipboardChip({
       <div
         className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 cozy-morph"
         style={{
-          background: '#17181f',
+          background: 'var(--surface-card)',
           border: '1px solid rgba(255, 255, 255, 0.08)',
         }}
       >
@@ -266,7 +266,7 @@ export function ClipboardChip({
                   left: popoverCoords.left,
                   width: popoverCoords.width,
                   maxHeight: popoverCoords.maxHeight,
-                  background: '#111216',
+                  background: 'var(--surface-popover)',
                   border: `1px solid ${modeTheme.accentHex}55`,
                   boxShadow: `0 20px 48px -10px rgba(0,0,0,0.9), 0 0 22px -6px ${modeTheme.glowRgba}`,
                 }}

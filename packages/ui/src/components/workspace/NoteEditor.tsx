@@ -25,7 +25,7 @@ export function NoteEditor({ edit, saving, error, accentHex, onChange, onSave, o
     }
   };
   const field =
-    'w-full rounded-lg bg-[#111216] px-2.5 py-1.5 text-xs text-white transition-colors duration-150 focus:outline-none focus:ring-1';
+    'w-full rounded-lg bg-[var(--surface-card)] px-2.5 py-1.5 text-xs text-white transition-colors duration-150 focus:outline-none focus:ring-1';
   return (
     <div
       className="mt-2 flex flex-col gap-1.5 motion-safe:animate-[fade-in_140ms_ease-out]"

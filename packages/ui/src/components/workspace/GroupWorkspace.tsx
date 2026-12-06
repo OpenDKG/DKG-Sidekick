@@ -875,14 +875,14 @@ export function GroupWorkspace({
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value)}
               placeholder="Invite code (GRP-...)"
-              className="rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+              className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
             />
             <input
               type="text"
               value={joinHandle}
               onChange={(e) => setJoinHandle(e.target.value)}
               placeholder={`Handle (${selfIdentity.handle})`}
-              className="rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+              className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
             />
           </div>
           <input
@@ -890,14 +890,14 @@ export function GroupWorkspace({
             value={joinIntro}
             onChange={(e) => setJoinIntro(e.target.value)}
             placeholder="Who you are & background (required)…"
-            className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+            className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
           />
           <textarea
             rows={2}
             value={joinReason}
             onChange={(e) => setJoinReason(e.target.value)}
             placeholder="Why you want to join this group (required)…"
-            className="w-full resize-none rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+            className="w-full resize-none rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
           />
           <div className="flex justify-end gap-1.5">
             <button
@@ -926,27 +926,27 @@ export function GroupWorkspace({
           className="rounded-2xl p-3 space-y-2"
           style={{ background: 'var(--surface-card)', border: `1px solid ${theme.accentHex}44` }}
         >
-          <p className="text-xs font-bold text-[var(--text-primary)]">Create Telegram-Style Group</p>
+          <p className="text-xs font-bold text-[var(--text-primary)]">Create New Group</p>
           <input
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Group name (e.g. Core Builders)…"
-            className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+            className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
           />
           <input
             type="text"
             value={newTopic}
             onChange={(e) => setNewTopic(e.target.value)}
             placeholder="Topic / focus (optional)…"
-            className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+            className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
           />
           <input
             type="text"
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
             placeholder="Short description (optional)…"
-            className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+            className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
           />
 
           {allCandidates.length > 0 && (
@@ -1007,7 +1007,7 @@ export function GroupWorkspace({
               <select
                 value={newMaxAgentTurns}
                 onChange={(e) => setNewMaxAgentTurns(Number(e.target.value))}
-                className="rounded bg-[#111216] px-1.5 py-0.5 text-white border border-white/10"
+                className="rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-white border border-white/10"
               >
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
@@ -1026,7 +1026,7 @@ export function GroupWorkspace({
                 onChange={(e) =>
                   setNewSlowModeSeconds(Math.max(0, Math.min(300, Number(e.target.value) || 0)))
                 }
-                className="w-14 rounded bg-[#111216] px-1.5 py-0.5 text-white border border-white/10"
+                className="w-14 rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-white border border-white/10"
               />
             </label>
             <label className="inline-flex items-center gap-1">
@@ -1039,7 +1039,7 @@ export function GroupWorkspace({
                 onChange={(e) =>
                   setNewMaxMembers(Math.max(2, Math.min(500, Number(e.target.value) || 250)))
                 }
-                className="w-16 rounded bg-[#111216] px-1.5 py-0.5 text-white border border-white/10"
+                className="w-16 rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-white border border-white/10"
               />
             </label>
           </div>
@@ -1153,7 +1153,7 @@ export function GroupWorkspace({
           {/* Sub-navigation */}
           <div
             className={cn(
-              'grid gap-1 rounded-xl bg-[#111216] p-1 border border-white/[0.06]',
+              'grid gap-1 rounded-xl bg-[var(--surface-card)] p-1 border border-white/[0.06]',
               isAdmin ? 'grid-cols-5' : 'grid-cols-4',
             )}
           >
@@ -1193,7 +1193,7 @@ export function GroupWorkspace({
           {subView === 'chat' && (
             <div className="space-y-2">
               {/* 50+ Scaling Toolbar: Search, Filter Pills & Expand/Collapse All */}
-              <div className="space-y-1.5 rounded-xl border border-white/[0.06] bg-[#111216]/80 p-2">
+              <div className="space-y-1.5 rounded-xl border border-white/[0.06] bg-[var(--surface-card)]/80 p-2">
                 <div className="flex items-center gap-1.5">
                   <div className="relative flex-1 min-w-0">
                     <Search
@@ -1205,7 +1205,7 @@ export function GroupWorkspace({
                       value={msgSearch}
                       onChange={(e) => setMsgSearch(e.target.value)}
                       placeholder="Search messages or @member…"
-                      className="w-full rounded-lg border border-white/10 bg-[#0d0f16] pl-6 pr-6 py-1 text-[10.5px] text-white placeholder:text-slate-500 focus:outline-none"
+                      className="w-full rounded-lg border border-white/10 bg-[var(--surface-input)] pl-6 pr-6 py-1 text-[10.5px] text-white placeholder:text-slate-500 focus:outline-none"
                     />
                     {msgSearch && (
                       <button
@@ -1289,7 +1289,7 @@ export function GroupWorkspace({
 
               <div
                 className={cn(
-                  'cozy-scroll select-text cursor-text space-y-1.5 overflow-y-auto rounded-xl border border-white/[0.06] bg-[#0d0f16] p-2.5',
+                  'cozy-scroll select-text cursor-text space-y-1.5 overflow-y-auto rounded-xl border border-white/[0.06] bg-[var(--surface-input)] p-2.5',
                   focusReading ? 'min-h-[420px] max-h-[72vh]' : 'min-h-[340px] max-h-[56vh]',
                 )}
               >
@@ -1526,7 +1526,7 @@ export function GroupWorkspace({
                                   </div>
 
                                   {linkedRun?.output && runOutputState && (
-                                    <div className="rounded-lg border border-white/[0.06] bg-[#0a0c12] p-2">
+                                    <div className="rounded-lg border border-white/[0.06] bg-[var(--surface-input)] p-2">
                                       <div className="mb-1 text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
                                         Handoff Result
                                       </div>
@@ -1647,7 +1647,7 @@ export function GroupWorkspace({
                                       onChange={(e) =>
                                         setReportReason(e.target.value as GroupReportReason)
                                       }
-                                      className="rounded bg-[#111216] px-1.5 py-0.5 text-[10px] text-white border border-white/10"
+                                      className="rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-[10px] text-white border border-white/10"
                                     >
                                       {REPORT_REASONS.map((r) => (
                                         <option key={r.value} value={r.value}>
@@ -1661,7 +1661,7 @@ export function GroupWorkspace({
                                     value={reportDetails}
                                     onChange={(e) => setReportDetails(e.target.value)}
                                     placeholder="Optional context for moderators…"
-                                    className="w-full rounded-lg border border-white/10 bg-[#111216] px-2 py-1 text-[10.5px] text-white"
+                                    className="w-full rounded-lg border border-white/10 bg-[var(--surface-card)] px-2 py-1 text-[10.5px] text-white"
                                   />
                                   <div className="flex justify-end gap-1.5">
                                     <button
@@ -1765,7 +1765,7 @@ export function GroupWorkspace({
                     <select
                       value={handoffTargetId}
                       onChange={(e) => setHandoffTargetId(e.target.value)}
-                      className="rounded-lg bg-[#111216] px-2 py-0.5 text-[11px] text-white border border-white/10"
+                      className="rounded-lg bg-[var(--surface-card)] px-2 py-0.5 text-[11px] text-white border border-white/10"
                     >
                       {groupAgents.map((a) => (
                         <option key={a.actorId} value={a.actorId}>
@@ -1780,7 +1780,7 @@ export function GroupWorkspace({
                       value={handoffText}
                       onChange={(e) => setHandoffText(e.target.value)}
                       placeholder="Handoff instructions for this group task…"
-                      className="w-full resize-y rounded-xl border border-white/10 bg-[#111216] px-2.5 py-1.5 text-[12px] leading-relaxed text-white focus:outline-none"
+                      className="w-full resize-y rounded-xl border border-white/10 bg-[var(--surface-card)] px-2.5 py-1.5 text-[12px] leading-relaxed text-white focus:outline-none"
                     />
                     <div className="flex justify-end">
                       <button
@@ -1829,7 +1829,7 @@ export function GroupWorkspace({
                       ? 'You are muted in this group'
                       : 'Message group or @mention an AI agent…'
                   }
-                  className="flex-1 rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+                  className="flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -1889,7 +1889,7 @@ export function GroupWorkspace({
                   value={memberSearch}
                   onChange={(e) => setMemberSearch(e.target.value)}
                   placeholder="Search members by @handle or name…"
-                  className="w-full rounded-xl bg-[#111216] pl-7 pr-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+                  className="w-full rounded-xl bg-[var(--surface-card)] pl-7 pr-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
                 />
               </div>
 
@@ -1898,7 +1898,7 @@ export function GroupWorkspace({
                   <select
                     value={addActorId}
                     onChange={(e) => setAddActorId(e.target.value)}
-                    className="flex-1 rounded-xl bg-[#111216] px-2 py-1.5 text-[11px] text-white border border-white/10"
+                    className="flex-1 rounded-xl bg-[var(--surface-card)] px-2 py-1.5 text-[11px] text-white border border-white/10"
                   >
                     {addableCandidates.map((c) => (
                       <option key={c.actorId} value={c.actorId}>
@@ -2093,7 +2093,7 @@ export function GroupWorkspace({
               </div>
 
               {reqOpen && (
-                <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#111216] p-2">
+                <div className="space-y-1.5 rounded-xl border border-white/10 bg-[var(--surface-card)] p-2">
                   <input
                     type="text"
                     value={reqHandle}
@@ -2326,7 +2326,7 @@ export function GroupWorkspace({
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 placeholder="Group name"
-                className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10"
+                className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10"
               />
               <input
                 type="text"
@@ -2334,7 +2334,7 @@ export function GroupWorkspace({
                 value={editTopic}
                 onChange={(e) => setEditTopic(e.target.value)}
                 placeholder="Group topic"
-                className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10"
+                className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10"
               />
               <input
                 type="text"
@@ -2342,7 +2342,7 @@ export function GroupWorkspace({
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
                 placeholder="Description"
-                className="w-full rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white border border-white/10"
+                className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10"
               />
               <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-300">
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -2369,7 +2369,7 @@ export function GroupWorkspace({
                     disabled={!isAdmin}
                     value={editMaxAgentTurns}
                     onChange={(e) => setEditMaxAgentTurns(Number(e.target.value))}
-                    className="rounded bg-[#111216] px-1.5 py-0.5 text-white border border-white/10"
+                    className="rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-white border border-white/10"
                   >
                     {[1, 2, 3, 4, 5, 6].map((n) => (
                       <option key={n} value={n}>
@@ -2389,7 +2389,7 @@ export function GroupWorkspace({
                     onChange={(e) =>
                       setEditSlowModeSeconds(Math.max(0, Math.min(300, Number(e.target.value) || 0)))
                     }
-                    className="w-14 rounded bg-[#111216] px-1.5 py-0.5 text-white border border-white/10"
+                    className="w-14 rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-white border border-white/10"
                   />
                 </label>
                 <label className="inline-flex items-center gap-1">
@@ -2403,7 +2403,7 @@ export function GroupWorkspace({
                     onChange={(e) =>
                       setEditMaxMembers(Math.max(2, Math.min(500, Number(e.target.value) || 250)))
                     }
-                    className="w-16 rounded bg-[#111216] px-1.5 py-0.5 text-white border border-white/10"
+                    className="w-16 rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-white border border-white/10"
                   />
                 </label>
               </div>
@@ -2482,7 +2482,7 @@ export function GroupWorkspace({
             onClick={() => setReaderMsg(null)}
           >
             <div
-              className="flex max-h-[82vh] w-full max-w-2xl flex-col gap-3 rounded-2xl border border-white/15 bg-[#12141c] p-4 shadow-2xl"
+              className="flex max-h-[82vh] w-full max-w-2xl flex-col gap-3 rounded-2xl border border-white/15 bg-[var(--surface-popover)] p-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
@@ -2523,7 +2523,7 @@ export function GroupWorkspace({
                 </pre>
 
                 {readerRun?.output && (
-                  <div className="rounded-xl border border-teal-400/25 bg-[#0a0c12] p-3">
+                  <div className="rounded-xl border border-teal-400/25 bg-[var(--surface-input)] p-3">
                     <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-teal-300">
                       Handoff Run Output ({readerRun.status} · {readerRun.stepsUsed}/{readerRun.maxSteps})
                     </div>

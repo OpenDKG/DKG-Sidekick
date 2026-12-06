@@ -154,7 +154,7 @@ export function RecoveryBackupGate({
       data-testid="recovery-backup-gate"
       className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="w-full max-w-md space-y-3 rounded-2xl border border-amber-400/40 bg-[#111216] p-4 text-slate-200 shadow-2xl max-h-[calc(100vh-32px)] overflow-y-auto">
+      <div className="w-full max-w-md space-y-3 rounded-2xl border border-amber-400/40 bg-[var(--surface-card)] p-4 text-slate-200 shadow-2xl max-h-[calc(100vh-32px)] overflow-y-auto">
         <div className="flex items-center gap-2">
           <KeyRound size={16} className="text-amber-300" />
           <h2 id="recovery-backup-title" className="text-sm font-bold text-white">
@@ -184,7 +184,7 @@ export function RecoveryBackupGate({
             </p>
             <div className="grid grid-cols-3 gap-1.5" data-testid="recovery-backup-words">
               {words.map((w, i) => (
-                <div key={`${i}-${w}`} className="rounded-lg border border-white/[0.08] bg-[#17181f] px-2 py-1 font-mono text-[11px] text-white">
+                <div key={`${i}-${w}`} className="rounded-lg border border-white/[0.08] bg-[var(--surface-card)] px-2 py-1 font-mono text-[11px] text-white">
                   <span className="mr-1 text-[9px] text-slate-500">{i + 1}.</span>
                   {w}
                 </div>
@@ -221,7 +221,7 @@ export function RecoveryBackupGate({
                   spellCheck={false}
                   value={answers[String(pos)] ?? ''}
                   onChange={(e) => setAnswers((a) => ({ ...a, [String(pos)]: e.target.value }))}
-                  className="flex-1 rounded-lg border border-white/[0.1] bg-[#17181f] px-2 py-1 font-mono text-white"
+                  className="flex-1 rounded-lg border border-white/[0.1] bg-[var(--surface-card)] px-2 py-1 font-mono text-white"
                 />
               </label>
             ))}
@@ -265,7 +265,7 @@ export function RecoveryBackupGate({
               spellCheck={false}
               value={fullPhrase}
               onChange={(e) => setFullPhrase(e.target.value)}
-              className="w-full rounded-lg border border-white/[0.1] bg-[#17181f] px-2 py-1 font-mono text-xs text-white"
+              className="w-full rounded-lg border border-white/[0.1] bg-[var(--surface-card)] px-2 py-1 font-mono text-xs text-white"
             />
             <div className="flex gap-2">
               <button

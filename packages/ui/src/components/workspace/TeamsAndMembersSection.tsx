@@ -509,14 +509,14 @@ export function TeamsAndMembersSection({
                 value={newTeamName}
                 onChange={(e) => setNewTeamName(e.target.value)}
                 placeholder="Team name (e.g. Core Engineering)"
-                className="rounded-xl border border-white/[0.08] bg-[#17181f] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                className="rounded-xl border border-white/[0.08] bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
               />
               <input
                 type="text"
                 value={newTeamDesc}
                 onChange={(e) => setNewTeamDesc(e.target.value)}
                 placeholder="Description (optional)"
-                className="rounded-xl border border-white/[0.08] bg-[#17181f] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                className="rounded-xl border border-white/[0.08] bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
               />
             </div>
 
@@ -641,7 +641,7 @@ export function TeamsAndMembersSection({
                           return (
                             <span
                               key={actorId}
-                              className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-[#17181f] px-2 py-0.5 text-[10px] text-slate-200"
+                              className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-[var(--surface-card)] px-2 py-0.5 text-[10px] text-slate-200"
                             >
                               <span className="max-w-[160px] truncate">{label}</span>
                               <button
@@ -672,7 +672,7 @@ export function TeamsAndMembersSection({
                               [team.id]: e.target.value,
                             }))
                           }
-                          className="font-mono-axiom flex-1 cursor-pointer rounded-xl border border-white/[0.08] bg-[#17181f] px-2 py-1 text-[10px] text-white focus:outline-none"
+                          className="font-mono-axiom flex-1 cursor-pointer rounded-xl border border-white/[0.08] bg-[var(--surface-card)] px-2 py-1 text-[10px] text-white focus:outline-none"
                         >
                           <option value="">+ Add member to {team.name}…</option>
                           {availableToAdd.map((c) => (
@@ -738,7 +738,7 @@ export function TeamsAndMembersSection({
                       ? '•••••••• (enter new passphrase to rotate)'
                       : 'Enter new Team SWM passphrase (min 8 chars)'
                   }
-                  className="font-mono-axiom w-full rounded-xl border border-white/[0.08] bg-[#17181f] py-1.5 pr-8 pl-2.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                  className="font-mono-axiom w-full rounded-xl border border-white/[0.08] bg-[var(--surface-card)] py-1.5 pr-8 pl-2.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                 />
                 <button
                   type="button"

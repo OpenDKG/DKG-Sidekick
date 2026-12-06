@@ -244,7 +244,7 @@ export function ContextMenu({
       style={{
         top: clampedY,
         left: clampedX,
-        background: '#111216',
+        background: 'var(--surface-popover)',
         border: `1px solid ${modeTheme.accentHex}55`,
         boxShadow: `0 20px 48px -10px rgba(0,0,0,0.88), 0 0 22px -6px ${modeTheme.glowRgba}`,
       }}

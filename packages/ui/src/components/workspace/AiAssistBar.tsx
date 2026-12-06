@@ -484,7 +484,7 @@ export function AiAssistBar({
             onClick={() => setOpen(true)}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-110"
             style={{
-              background: '#17181f',
+              background: 'var(--surface-card)',
               color: theme.accentHex,
               border: `1px solid ${theme.accentHex}55`,
               boxShadow: `0 0 16px -6px ${theme.glowRgba}`,
@@ -509,7 +509,7 @@ export function AiAssistBar({
             transition={SPRING_COZY}
             className="rounded-2xl p-2.5 backdrop-blur-xl"
             style={{
-              background: 'linear-gradient(155deg, rgba(23, 24, 31, 0.96), rgba(17, 18, 22, 0.98))',
+              background: 'var(--surface-popover)',
               border: `1px solid ${theme.accentHex}60`,
               boxShadow: `0 8px 24px -10px rgba(0,0,0,0.75), 0 0 20px -8px ${theme.glowRgba}`,
             }}
@@ -548,7 +548,7 @@ export function AiAssistBar({
 
               <div className="flex items-center gap-1">
                 {showTone && (
-                  <div className="inline-flex rounded-lg bg-[#111216] p-0.5 border border-white/[0.06]">
+                  <div className="inline-flex rounded-lg bg-[var(--surface-card)] p-0.5 border border-white/[0.06]">
                     {TONE_OPTIONS.map((t) => (
                       <button
                         key={t.value}
@@ -623,7 +623,7 @@ export function AiAssistBar({
                 }}
                 onKeyDown={handlePromptKeyDown}
                 placeholder={placeholder}
-                className="flex-1 rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+                className="flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
                 style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
               />
               <button

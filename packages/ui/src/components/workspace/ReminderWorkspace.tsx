@@ -783,7 +783,7 @@ export function ReminderWorkspace({
                         aria-label="Set reminder time"
                         value={draftDueLocal}
                         onChange={(e) => setDraftDueLocal(e.target.value)}
-                        className="font-mono-axiom min-w-0 flex-1 rounded-lg border border-white/15 bg-[#111216] px-2 py-1 text-[11px] text-white"
+                        className="font-mono-axiom min-w-0 flex-1 rounded-lg border border-white/15 bg-[var(--surface-card)] px-2 py-1 text-[11px] text-white"
                       />
                       <button
                         type="button"
@@ -894,7 +894,7 @@ export function ReminderWorkspace({
                   ...(sendMenuPos.bottom !== undefined ? { bottom: sendMenuPos.bottom } : {}),
                   left: sendMenuPos.left,
                   width: sendMenuPos.width,
-                  background: '#111216',
+                  background: 'var(--surface-popover)',
                   border: `1px solid ${theme.accentHex}55`,
                   boxShadow: `0 20px 48px -10px rgba(0,0,0,0.9), 0 0 22px -6px ${theme.glowRgba}`,
                 }}

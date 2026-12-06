@@ -486,7 +486,7 @@ export function SecurityGuardCard({
     <div
       className="min-w-0 overflow-hidden rounded-2xl p-3"
       style={{
-        background: '#17181f',
+        background: 'var(--surface-card)',
         border: '1px solid rgba(255, 255, 255, 0.08)',
       }}
     >
@@ -533,7 +533,7 @@ export function SecurityGuardCard({
         <div
           className="mt-2.5 rounded-xl px-2.5 py-2"
           style={{
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: '1px solid rgba(251, 191, 36, 0.28)',
           }}
         >
@@ -577,7 +577,7 @@ export function SecurityGuardCard({
         <div
           className="mt-2.5 rounded-xl px-2.5 py-2"
           style={{
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
@@ -652,7 +652,7 @@ export function SecurityGuardCard({
         <div
           className="grid grid-cols-3 gap-1 rounded-xl p-1"
           style={{
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
@@ -695,7 +695,7 @@ export function SecurityGuardCard({
         <div
           className="rounded-xl px-2.5 py-1.5"
           style={{
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: '1px solid rgba(255, 255, 255, 0.06)',
           }}
         >
@@ -707,7 +707,7 @@ export function SecurityGuardCard({
         <div
           className="rounded-xl px-2.5 py-1.5"
           style={{
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: '1px solid rgba(255, 255, 255, 0.06)',
           }}
         >
@@ -719,7 +719,7 @@ export function SecurityGuardCard({
         <div
           className="rounded-xl px-2.5 py-1.5"
           style={{
-            background: '#111216',
+            background: 'var(--surface-popover)',
             border: '1px solid rgba(255, 255, 255, 0.06)',
           }}
         >
@@ -742,7 +742,7 @@ export function SecurityGuardCard({
             onChange={(e) => setScanInput(e.target.value)}
             onKeyDown={handleScanKeyDown}
             placeholder="Paste text, prompt, or command to inspect…"
-            className="font-mono-axiom flex-1 rounded-xl bg-[#111216] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
+            className="font-mono-axiom flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none"
             style={{ border: '1px solid rgba(255, 255, 255, 0.08)' }}
           />
           <button
@@ -772,7 +772,7 @@ export function SecurityGuardCard({
           <div
             className="mt-2 rounded-xl p-2"
             style={{
-              background: '#111216',
+              background: 'var(--surface-popover)',
               border: `1px solid ${verdictStyle.border}`,
             }}
           >
@@ -895,7 +895,7 @@ export function SecurityGuardCard({
           <div
             className="cozy-scroll mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-xl p-2"
             style={{
-              background: '#111216',
+              background: 'var(--surface-popover)',
               border: '1px solid rgba(255, 255, 255, 0.06)',
             }}
           >
@@ -909,7 +909,7 @@ export function SecurityGuardCard({
                 return (
                   <div
                     key={`${ev.createdAt}-${idx}`}
-                    className="rounded-lg border border-white/[0.06] bg-[#17181f] px-2 py-1.5"
+                    className="rounded-lg border border-white/[0.06] bg-[var(--surface-card)] px-2 py-1.5"
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex min-w-0 items-center gap-1.5">

@@ -16,15 +16,18 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   BellRing,
+  BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   CircleDot,
+  Columns2,
   EyeOff,
   GripHorizontal,
   Headphones,
   HelpCircle,
   Minimize2,
+  Moon,
   PanelLeft,
   PanelRight,
   Pause,
@@ -35,6 +38,7 @@ import {
   Settings,
   SlidersHorizontal,
   Square,
+  Sun,
   Video,
   Volume2,
   VolumeX,
@@ -84,6 +88,7 @@ import { cn } from './lib/cn';
 import {
   isSoundMuted,
   playAlertChime,
+  playClickTick,
   playCloseChime,
   playErrorChime,
   playOpenChime,
@@ -93,6 +98,10 @@ import {
   startReminderAlarmLoop,
   stopReminderAlarmLoop,
 } from './lib/sound';
+import {
+  SidekickSidebarMorphIcon,
+  SidekickThemeIcon,
+} from './components/animated-icons/SidekickToolIcons';
 import {
   captureTauriScreen,
   getTauriWindowAnchorState,
@@ -125,7 +134,7 @@ import {
   TAB_EXIT,
   UI_SCALE_FACTORS,
 } from './lib/theme';
-import { UiCustomizationContext } from './lib/customizationContext';
+import { UiCustomizationContext, UiThemeContext } from './lib/customizationContext';
 import {
   COMPOSER_TEXT_DRAFT,
   SaveFailedError,
@@ -158,6 +167,8 @@ import {
 } from './lib/saveMessages';
 import { ClipboardAiReview } from './components/workspace/ClipboardAiReview';
 import { ConnectionNotice } from './components/workspace/ConnectionNotice';
+import { QuickStartBanner } from './components/workspace/QuickStartBanner';
+import { TrustShieldPopover } from './components/workspace/TopBarPopovers';
 import type { QueuedLocalFile } from './components/workspace/DropShelf';
 import { MotionPausedContext, useDocumentVisible } from './lib/visibility';
 import { dueReminders, nextReminderDelayMs } from './lib/reminders';
@@ -342,6 +353,39 @@ export function App() {
   const [visibility, setVisibility] = useState<Visibility>('private');
 
   const [identityOpen, setIdentityOpen] = useState(false);
+  const [uiTheme, setUiTheme] = useState<'daylight' | 'stone' | 'platinum' | 'midnight'>(() => {
+    try {
+      const saved =
+        localStorage.getItem('dkg-sidekick-theme') ??
+        localStorage.getItem('dkg-sidekick-ui-theme');
+      if (saved === 'midnight' || saved === 'stone' || saved === 'platinum' || saved === 'daylight') {
+        return saved;
+      }
+      if (saved === 'paper') return 'daylight';
+      return 'daylight';
+    } catch {
+      return 'daylight';
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.sidekickTheme = uiTheme;
+    try {
+      localStorage.setItem('dkg-sidekick-theme', uiTheme);
+    } catch {
+      // ignore
+    }
+  }, [uiTheme]);
+  const cycleUiTheme = useCallback(() => {
+    setUiTheme((cur) =>
+      cur === 'daylight'
+        ? 'stone'
+        : cur === 'stone'
+          ? 'platinum'
+          : cur === 'platinum'
+            ? 'midnight'
+            : 'daylight',
+    );
+  }, []);
   const [recoveryBackupOpen, setRecoveryBackupOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -414,7 +458,17 @@ export function App() {
     lastY: 0,
   });
 
-  const expanded = windowMode === 'expanded';
+  const isFullHeightSidebar = windowMode === 'sidebar';
+  const expanded = windowMode === 'expanded' || windowMode === 'sidebar';
+  const handleToggleSidebarHeight = useCallback(() => {
+    setWindowMode((cur) => {
+      const next: WindowDisplayMode = cur === 'sidebar' ? 'expanded' : 'sidebar';
+      if (isTauriRuntime()) {
+        void setTauriWindowMode(next);
+      }
+      return next;
+    });
+  }, []);
 
   // Nothing animates and no view clock ticks while the page or the app window is hidden.
   const documentVisible = useDocumentVisible();
@@ -673,7 +727,7 @@ export function App() {
     let cancelled = false;
     let safetyTimer: ReturnType<typeof setTimeout> | null = null;
 
-    if (windowMode === 'expanded') {
+    if (windowMode === 'expanded' || windowMode === 'sidebar') {
       expandResyncAttemptsRef.current = 0;
       if (isExpandedGeometryUndersized(window.innerWidth, window.innerHeight)) {
         setTauriExpandedReady(false);
@@ -1497,13 +1551,14 @@ export function App() {
     [runs],
   );
 
+  const isLightSurface = uiTheme !== 'midnight';
   const modeTheme = useMemo(
-    () => resolveModeTheme(activeMode, customization),
-    [activeMode, customization],
+    () => resolveModeTheme(activeMode, customization, isLightSurface),
+    [activeMode, customization, isLightSurface],
   );
   const modeCssVars = useMemo(
-    () => getModeStyleVars(activeMode, customization),
-    [activeMode, customization],
+    () => getModeStyleVars(activeMode, customization, isLightSurface),
+    [activeMode, customization, isLightSurface],
   );
 
   const attachedFiles = useMemo(
@@ -3117,23 +3172,16 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
     <MotionPausedContext.Provider value={motionPaused}>
+    <UiThemeContext.Provider value={uiTheme}>
     <UiCustomizationContext.Provider value={customization}>
     <div
-      className="theme-dark relative h-full w-full overflow-hidden"
+      className={cn(
+        'relative h-full w-full overflow-hidden',
+        uiTheme === 'midnight' ? 'theme-dark' : '',
+      )}
       style={modeCssVars as React.CSSProperties}
       onContextMenu={handleContextMenu}
     >
-      {/* Subtle ambient stage ONLY in non-Tauri browser desktop preview */}
-      {!inTauri && !isFullScreenMobile && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 cozy-morph"
-          style={{
-            background: `radial-gradient(circle at ${dockSide === 'right' ? '85%' : '15%'} 50%, ${modeTheme.glowRgba}, rgba(6, 8, 16, 0.99) 65%)`,
-          }}
-        />
-      )}
-
       {/* Peek Notification Toasts */}
       <AnimatePresence>
         {(inTauri && !expanded ? [] : peekToasts.slice(0, 1)).map((toast) => (
@@ -3157,10 +3205,18 @@ export function App() {
         ))}
       </AnimatePresence>
 
+      {/* Living Silk Aurora backdrop in browser preview */}
+      {!inTauri && (
+        <div className="sidekick-aurora-canvas" aria-hidden="true">
+          <div className="sidekick-aurora-blob-1" />
+          <div className="sidekick-aurora-blob-2" />
+        </div>
+      )}
+
       {/* Edge-anchored container */}
       <div
         className={cn(
-          'relative flex h-full w-full',
+          'relative z-10 flex h-full w-full',
           isFullScreenMobile
             ? 'items-stretch justify-stretch'
             : inTauri
@@ -3196,9 +3252,9 @@ export function App() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={SPRING_COZY}
-                className="flex h-[calc(100vh-16px)] w-[calc(100vw-16px)] flex-col items-center justify-end rounded-3xl border border-white/10 bg-[#111216]/70 p-6 text-center backdrop-blur-md"
+                className="flex h-[calc(100vh-16px)] w-[calc(100vw-16px)] flex-col items-center justify-end rounded-3xl border border-white/10 bg-[var(--surface-panel)] p-6 text-center backdrop-blur-md"
               >
-                <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/40 bg-[#17181f]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl">
+                <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/40 bg-[var(--surface-popover)] px-4 py-2 text-xs font-semibold text-white shadow-xl">
                   <Video size={14} className="text-rose-400" />
                   <span>Select a screen or window above to start recording…</span>
                   <button
@@ -3301,46 +3357,24 @@ export function App() {
                 onDragLeave={() => setDraggingFileOver(false)}
                 onDrop={handlePanelDrop}
                 className={cn(
-                  'axiom-grid-bg relative flex flex-row overflow-hidden cozy-morph',
+                  'glass-2030-panel relative flex flex-row overflow-hidden cozy-morph transition-[width,height,border-radius] duration-300 ease-out',
                   isFullScreenMobile
                     ? 'h-full w-full rounded-none'
-                    : 'h-[668px] max-h-[calc(100vh-14px)] w-[476px] max-w-[calc(100vw-14px)] rounded-[26px]',
+                    : isFullHeightSidebar
+                      ? 'h-[calc(100vh-16px)] w-[540px] max-w-[calc(100vw-16px)] rounded-[24px]'
+                      : 'h-[668px] max-h-[calc(100vh-14px)] w-[460px] max-w-[calc(100vw-14px)] rounded-[28px]',
                 )}
-                style={{
-                  background: panelSurfaceBackground,
-                  border: isFullScreenMobile
-                    ? 'none'
-                    : `1.5px solid ${draggingFileOver ? modeTheme.accentHex : `${modeTheme.accentHex}70`}`,
-                  boxShadow: isFullScreenMobile
-                    ? 'none'
-                    : `0 24px 64px -15px rgba(0,0,0,0.78), 0 0 42px -10px ${modeTheme.glowRgba}, inset 0 0 0 1px rgba(255,255,255,0.04)`,
-                }}
+                style={
+                  isFullScreenMobile
+                    ? { border: 'none', boxShadow: 'none' }
+                    : draggingFileOver
+                      ? { borderColor: modeTheme.accentHex }
+                      : undefined
+                }
               >
                 <ModeGlow activeMode={activeMode} customization={customization} />
 
-                {/* Axiom geometric corner emblems */}
-                <svg
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-2.5 left-2.5 opacity-45"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 14 14"
-                  fill="none"
-                >
-                  <path d="M1 10V1H10" stroke={modeTheme.accentHex} strokeWidth="1.4" strokeLinecap="round" />
-                </svg>
-                <svg
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-2.5 right-2.5 opacity-45"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 14 14"
-                  fill="none"
-                >
-                  <path d="M13 10V1H4" stroke={modeTheme.accentHex} strokeWidth="1.4" strokeLinecap="round" />
-                </svg>
-
-                {/* Vertical Left Capture Rail */}
+                {/* Vertical Left Tools & Capture Rail (themed across Daylight, Paper & Midnight) */}
                 <CaptureSideRail
                   activeMode={activeMode}
                   customization={customization}
@@ -3354,7 +3388,7 @@ export function App() {
                   blackboxHealthState={servicesHealth?.blackbox.state}
                   dkgHealthState={servicesHealth?.dkg.state}
                   wikiStatus={wikiStatus}
-                  appVersion="1.2.0"
+                  appVersion="1.3.0"
                   hasUpdateAvailable={Boolean(
                     updateStatus?.updateAvailable && !updateStatus?.isDismissed,
                   )}
@@ -3382,6 +3416,10 @@ export function App() {
                   onOpenSecuritySettings={() => openSettingsAt('security')}
                   onOpenDkgSettings={() => openSettingsAt('connections')}
                   onOpenAbout={() => setAboutOpen(true)}
+                  onOpenCommandPalette={() => {
+                    playClickTick();
+                    setPaletteOpen(true);
+                  }}
                   onPopoverOpenChange={setAnyPopoverOpen}
                   onPromoteToWiki={async (): Promise<WikiPromoteResponse | null> => {
                     const candidate =
@@ -3408,84 +3446,59 @@ export function App() {
                   onPointerDown={handleHeaderDragPointerDown}
                   onPointerMove={handleHeaderDragPointerMove}
                   onPointerUp={handleHeaderDragPointerUp}
-                  className="select-none-chrome pt-safe relative z-10 flex shrink-0 cursor-grab items-center justify-between gap-1.5 px-3 pt-3 pb-2 active:cursor-grabbing"
+                  className="select-none-chrome pt-safe relative z-50 flex shrink-0 cursor-grab items-center justify-between gap-1.5 px-3 pt-3 pb-2 active:cursor-grabbing"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     <PocketBot
                       mood={voiceActive ? 'listening' : botMood}
                       mode={activeMode}
-                      size="md"
+                      size={isFullHeightSidebar ? 'md' : 'sm'}
                       dockSide={dockSide}
                       focusDnd={focusDnd}
                       accentHex={modeTheme.accentHex}
                       secondaryHex={modeTheme.secondaryHex}
                       glowRgba={modeTheme.glowRgba}
                     />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <GripHorizontal size={11} className="shrink-0 opacity-40" />
-                        <span
-                          className="font-mono-axiom truncate text-[9px] font-bold uppercase tracking-[0.13em] cozy-morph"
-                          style={{ color: modeTheme.accentHex }}
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <h1
+                        className="truncate text-[15.5px] font-bold tracking-[-0.02em]"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {modeTheme.label}
+                      </h1>
+                      {authSession && !authSession.authenticated ? (
+                        <button
+                          type="button"
+                          onClick={() => setIdentityOpen(true)}
+                          aria-label="Signed out — click to sign in"
+                          title="Signed out — click to sign in"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 transition hover:bg-amber-500/25"
                         >
-                          {modeTheme.eyebrow}
-                        </span>
-                        <span
+                          <span>Sign In</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setIdentityOpen(true)}
+                          aria-label="Open identity and verification drawer"
                           title={
-                            daemonOnline
-                              ? dkgStatus?.connected
-                                ? 'DKG V10 SWM Connected'
-                                : 'Daemon Online · DKG Offline Queue'
-                              : 'Local Preview Mode'
+                            selfIdentity.emailVerified
+                              ? `Verified: ${selfIdentity.email ?? selfIdentity.handle}`
+                              : 'Identity, Email OTP & Friends'
                           }
-                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          className="inline-flex min-w-0 max-w-[78px] shrink cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition hover:opacity-90"
                           style={{
-                            backgroundColor: dkgStatus?.connected
-                              ? '#34d399'
-                              : daemonOnline
-                                ? '#38bdf8'
-                                : '#fbbf24',
-                            boxShadow: dkgStatus?.connected
-                              ? '0 0 8px #34d399'
-                              : daemonOnline
-                                ? '0 0 8px #38bdf8'
-                                : '0 0 6px #fbbf24',
+                            background: 'var(--surface-chip)',
+                            border: '1px solid var(--border-subtle)',
+                            color: 'var(--text-secondary)',
                           }}
-                        />
-                      </div>
-                      <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                        <h1 className="truncate text-[14px] font-extrabold tracking-tight text-white">
-                          {modeTheme.label}
-                        </h1>
-                        {authSession && !authSession.authenticated ? (
-                          <button
-                            type="button"
-                            onClick={() => setIdentityOpen(true)}
-                            aria-label="Signed out — click to sign in"
-                            title="Signed out — click to sign in"
-                            className="font-mono-axiom inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200 transition hover:bg-amber-500/25 hover:text-white"
-                          >
-                            <span>Signed Out · Sign In</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setIdentityOpen(true)}
-                            aria-label="Open identity and verification drawer"
-                            title={
-                              selfIdentity.emailVerified
-                                ? `Verified: ${selfIdentity.email ?? selfIdentity.handle}`
-                                : 'Identity, 6-Digit Email OTP & Friends'
-                            }
-                            className="font-mono-axiom inline-flex min-w-0 max-w-[96px] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-slate-200 transition hover:bg-white/[0.12] hover:text-white"
-                          >
-                            <span className="truncate">{selfIdentity.handle}</span>
-                            {selfIdentity.emailVerified && (
-                              <Check size={10} className="shrink-0 text-emerald-400" />
-                            )}
-                          </button>
-                        )}
-                      </div>
+                        >
+                          <span className="truncate">{selfIdentity.handle}</span>
+                          {selfIdentity.emailVerified && (
+                            <Check size={9} className="shrink-0 text-emerald-400" />
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -3508,23 +3521,79 @@ export function App() {
                       </button>
                     )}
 
+                    <TrustShieldPopover
+                      accentHex={modeTheme.accentHex}
+                      dkgConnected={Boolean(dkgStatus?.connected)}
+                      daemonOnline={daemonOnline}
+                      servicesHealth={servicesHealth}
+                      onOpenSecurity={() => openSettingsAt('security')}
+                      onOpenConnections={() => openSettingsAt('connections')}
+                    />
+
+                    {!isFullScreenMobile && (
+                      <button
+                        type="button"
+                        aria-label={
+                          isFullHeightSidebar
+                            ? 'Switch to Compact Floating Window'
+                            : 'Expand to Full-Height Edge Sidebar'
+                        }
+                        title={
+                          isFullHeightSidebar
+                            ? 'Compact Floating Window'
+                            : 'Full-Height Side Panel (top-to-bottom)'
+                        }
+                        onClick={() => {
+                          playClickTick();
+                          handleToggleSidebarHeight();
+                        }}
+                        className="btn-2030-glass flex h-7 w-7 cursor-pointer items-center justify-center rounded-full"
+                        style={
+                          isFullHeightSidebar
+                            ? {
+                                color: modeTheme.accentHex,
+                                borderColor: `${modeTheme.accentHex}66`,
+                                background: modeTheme.softTintRgba,
+                              }
+                            : { color: 'var(--text-secondary)' }
+                        }
+                      >
+                        <SidekickSidebarMorphIcon
+                          expanded={isFullHeightSidebar}
+                          color={isFullHeightSidebar ? modeTheme.accentHex : 'currentColor'}
+                          size={14}
+                        />
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      aria-label={pinned ? 'Unpin panel' : 'Pin panel open'}
-                      title={pinned ? 'Unpin (allow hover auto-collapse)' : 'Pin open'}
-                      onClick={handleTogglePin}
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.05] text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
-                      style={
-                        pinned
-                          ? {
-                              color: modeTheme.accentHex,
-                              borderColor: `${modeTheme.accentHex}55`,
-                              background: modeTheme.softTintRgba,
-                            }
-                          : undefined
+                      aria-label={
+                        uiTheme === 'daylight'
+                          ? 'Theme: Warm Paper Light (click for Mineral Marble)'
+                          : uiTheme === 'stone'
+                            ? 'Theme: Mineral Marble (click for Brushed Platinum)'
+                            : uiTheme === 'platinum'
+                              ? 'Theme: Brushed Platinum (click for Midnight Glass)'
+                              : 'Theme: Midnight Glass (click for Warm Paper Light)'
                       }
+                      title={
+                        uiTheme === 'daylight'
+                          ? 'Theme: Warm Paper → Mineral Marble'
+                          : uiTheme === 'stone'
+                            ? 'Theme: Mineral Marble → Brushed Platinum'
+                            : uiTheme === 'platinum'
+                              ? 'Theme: Brushed Platinum → Midnight Glass'
+                              : 'Theme: Midnight Glass → Warm Paper'
+                      }
+                      onClick={() => {
+                        playClickTick();
+                        cycleUiTheme();
+                      }}
+                      className="btn-2030-glass flex h-7 w-7 cursor-pointer items-center justify-center rounded-full"
+                      style={{ color: 'var(--text-secondary)' }}
                     >
-                      {pinned ? <Pin size={12} /> : <PinOff size={12} />}
+                      <SidekickThemeIcon theme={uiTheme} size={14} />
                     </button>
 
                     <button
@@ -3532,49 +3601,10 @@ export function App() {
                       aria-label="Open settings"
                       title="Settings"
                       onClick={() => openSettingsAt('general')}
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.05] text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
+                      className="btn-2030-glass flex h-7 w-7 cursor-pointer items-center justify-center rounded-full"
+                      style={{ color: 'var(--text-secondary)' }}
                     >
-                      <Settings size={12} />
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label="About DKG-Mini and updates"
-                      title={
-                        updateStatus?.updateAvailable && !updateStatus?.isDismissed
-                          ? 'About DKG-Mini (Update available)'
-                          : 'About DKG-Mini & Updates'
-                      }
-                      onClick={() => setAboutOpen(true)}
-                      className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.05] text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
-                    >
-                      <HelpCircle size={12} />
-                      {updateStatus?.updateAvailable && !updateStatus?.isDismissed && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-0.5 right-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"
-                        />
-                      )}
-                    </button>
-
-                    <button
-                      ref={windowMenuBtnRef}
-                      type="button"
-                      aria-label="Window and quick actions"
-                      title="Window & Quick Actions"
-                      onClick={() => setWindowMenuOpen((o) => !o)}
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.05] text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
-                      style={
-                        windowMenuOpen
-                          ? {
-                              color: modeTheme.accentHex,
-                              borderColor: `${modeTheme.accentHex}66`,
-                              background: modeTheme.softTintRgba,
-                            }
-                          : undefined
-                      }
-                    >
-                      <SlidersHorizontal size={12} />
+                      <Settings size={13} />
                     </button>
 
                     {!isFullScreenMobile && (
@@ -3900,7 +3930,7 @@ export function App() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="font-mono-axiom mx-3 mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#17181f] px-2.5 py-1 text-[10px] text-slate-200"
+                    className="font-mono-axiom mx-3 mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[var(--surface-card)] px-2.5 py-1 text-[10px] text-slate-200"
                   >
                     <span className="truncate">Deleted &ldquo;{undoDelete.title}&rdquo;</span>
                     <button
@@ -3939,6 +3969,18 @@ export function App() {
                       state="stale"
                       retrying={reconnecting}
                       onRetry={() => void handleRetryConnection()}
+                    />
+                  )}
+                  {loadState === 'ready' && daemonOnline && (
+                    <QuickStartBanner
+                      accentHex={modeTheme.accentHex}
+                      hasHandle={Boolean(authSession?.authenticated || selfIdentity.handle)}
+                      onWriteNote={() => {
+                        setActiveMode('note');
+                        setFocusedItemId(null);
+                      }}
+                      onConnectAi={() => openSettingsAt('ai')}
+                      onClaimHandle={() => setIdentityOpen(true)}
                     />
                   )}
                   {loadState !== 'ready' ? (
@@ -4108,7 +4150,7 @@ export function App() {
                 {/* Bottom Docked Stack: ClipboardChip + DropShelf + MagicInput Composer */}
                 <div
                   data-composer
-                  className="relative z-20 flex shrink-0 flex-col gap-1.5 border-t border-white/[0.06] bg-[#111216] px-3 pt-2 pb-3"
+                  className="relative z-20 flex shrink-0 flex-col gap-1.5 border-t border-white/[0.06] bg-[var(--surface-panel)] px-3 pt-2 pb-3"
                 >
                   <ClipboardChip
                     expanded={expanded}
@@ -4500,7 +4542,7 @@ export function App() {
           }}
         >
           <div
-            className="w-full max-w-sm space-y-3 rounded-2xl border border-white/15 bg-[#12141c] p-4 shadow-2xl"
+            className="w-full max-w-sm space-y-3 rounded-2xl border border-white/15 bg-[var(--surface-popover)] p-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-sm font-bold text-white">Clear history?</h3>
@@ -4563,6 +4605,7 @@ export function App() {
       />
     </div>
     </UiCustomizationContext.Provider>
+    </UiThemeContext.Provider>
     </MotionPausedContext.Provider>
     </MotionConfig>
   );

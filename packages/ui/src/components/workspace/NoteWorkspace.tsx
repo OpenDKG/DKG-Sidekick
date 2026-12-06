@@ -793,7 +793,7 @@ export function NoteWorkspace({
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
-                            className="mt-2 flex flex-wrap items-center justify-between gap-1.5 overflow-hidden rounded-xl bg-[#111216] p-1.5"
+                            className="mt-2 flex flex-wrap items-center justify-between gap-1.5 overflow-hidden rounded-xl bg-[var(--surface-card)] p-1.5"
                             style={{ border: `1px solid ${theme.accentHex}45` }}
                           >
                             <div className="flex flex-wrap items-center gap-1">
