@@ -3736,7 +3736,12 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       }
 
       if (method === 'POST' && pathname === '/api/wiki/install') {
-        const result = await wikiBridge.installAndLaunchWiki();
+        const rawBody = (await readJsonBody(req, SMALL_JSON_BODY_BYTES).catch(() => ({}))) as {
+          installDir?: string;
+        };
+        const result = await wikiBridge.installAndLaunchWiki(
+          typeof rawBody?.installDir === 'string' ? rawBody.installDir : undefined,
+        );
         sendJson(res, 200, result);
         return;
       }

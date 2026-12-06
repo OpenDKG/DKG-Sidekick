@@ -15,6 +15,7 @@ const SETTING_WIKI_URL = 'dkgWikiUrl';
 const SETTING_WIKI_TOKEN_ENC = 'dkgWikiTokenEnc';
 /** Origin the stored token was saved for; the token is never sent anywhere else (#21). */
 const SETTING_WIKI_TOKEN_ORIGIN = 'dkgWikiTokenOrigin';
+const SETTING_WIKI_INSTALL_DIR = 'dkgWikiInstallDir';
 
 export interface DkgWikiStatus {
   url: string;
@@ -597,8 +598,9 @@ export class DkgWikiBridge {
       }
     }
 
+    const savedInstallDir = this.store.getSetting(SETTING_WIKI_INSTALL_DIR)?.trim();
     const repoDirs = [
-      path.join(this.dataDir, 'dkg-wiki'),
+      ...(savedInstallDir ? [savedInstallDir] : []),
       path.join(home, 'DKG-Wiki'),
       path.join(home, '.dkg-wiki'),
       path.resolve(process.cwd(), '..', 'DKG Wikijs'),
@@ -701,16 +703,28 @@ export class DkgWikiBridge {
    * Download & run the latest OS-native DKG-Wiki release installer, or fall back to
    * OpenDKG/DKG-Wiki's official one-shot install.ps1 / install.sh script automatically.
    */
-  public async installAndLaunchWiki(): Promise<{
+  public async installAndLaunchWiki(customInstallDir?: string): Promise<{
     ok: boolean;
     url: string;
     downloadedPath?: string;
     message: string;
   }> {
     const url = this.getConfiguredUrl();
+    const trimmedDir = customInstallDir?.trim();
+    if (trimmedDir) {
+      this.store.setSetting(SETTING_WIKI_INSTALL_DIR, trimmedDir);
+    }
     const existing = await this.launchLocalWiki();
     if (existing.ok) {
       return { ok: true, url, message: existing.message };
+    }
+
+    if (!trimmedDir) {
+      return {
+        ok: false,
+        url,
+        message: 'Please choose an install folder first (e.g. D:\\Apps\\DKG-Wiki).',
+      };
     }
 
     const dlDir = path.join(this.dataDir, 'downloads');
@@ -780,7 +794,8 @@ export class DkgWikiBridge {
       const scriptPath = path.join(dlDir, scriptName);
       fs.writeFileSync(scriptPath, await scriptRes.text(), 'utf8');
 
-      const installDir = path.join(this.dataDir, 'dkg-wiki');
+      const installDir = trimmedDir;
+      fs.mkdirSync(installDir, { recursive: true });
       const port = (() => {
         try {
           return new URL(url).port || '3929';

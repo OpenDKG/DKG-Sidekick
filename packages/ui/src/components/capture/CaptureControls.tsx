@@ -508,6 +508,7 @@ function DkgWikiPopover({
   } | null>(null);
   const [configOpen, setConfigOpen] = useState(false);
   const [wikiUrlInput, setWikiUrlInput] = useState(wikiStatus?.url ?? 'http://127.0.0.1:3929');
+  const [wikiInstallDirInput, setWikiInstallDirInput] = useState('');
   const [wikiTokenInput, setWikiTokenInput] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
 
@@ -628,10 +629,18 @@ function DkgWikiPopover({
 
   const handleInstallWiki = async () => {
     if (wikiActionBusy || !daemonOnline) return;
+    const chosenDir = wikiInstallDirInput.trim();
+    if (!chosenDir) {
+      setPromoteFeedback({
+        ok: false,
+        text: 'Enter an install folder first (e.g. D:\\Apps\\DKG-Wiki or ~/DKG-Wiki).',
+      });
+      return;
+    }
     setWikiActionBusy('install');
     setPromoteFeedback(null);
     try {
-      const res = await daemonApi.installWiki();
+      const res = await daemonApi.installWiki(chosenDir);
       setPromoteFeedback({ ok: res.ok, text: res.message });
     } catch (err) {
       setPromoteFeedback({
@@ -699,15 +708,23 @@ function DkgWikiPopover({
           </div>
 
           {!reachable && (
-            <div className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2">
+            <div className="mt-2 space-y-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2">
               <p className="text-[10px] leading-relaxed text-slate-300">
-                Fast mode here · Auto-start or 1-click install local DKG-Wiki
+                Choose where to install local DKG-Wiki (or link an existing folder):
               </p>
+              <input
+                type="text"
+                value={wikiInstallDirInput}
+                onChange={(e) => setWikiInstallDirInput(e.target.value)}
+                placeholder="e.g. D:\Apps\DKG-Wiki"
+                aria-label="DKG-Wiki install folder"
+                className="font-mono-axiom w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-2.5 py-1 text-[10px] text-[var(--text-primary)] focus:outline-none"
+              />
               <button
                 type="button"
                 disabled={!daemonOnline || wikiActionBusy !== null}
                 onClick={() => void handleInstallWiki()}
-                className="mt-1.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.08] py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/[0.14] disabled:opacity-45"
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.08] py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/[0.14] disabled:opacity-45"
               >
                 <BookOpen size={11} />
                 <span>

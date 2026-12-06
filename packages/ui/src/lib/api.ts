@@ -1119,10 +1119,10 @@ export const daemonApi = {
       '/api/wiki/launch',
       { method: 'POST', body: JSON.stringify({}) },
     ),
-  installWiki: () =>
+  installWiki: (installDir?: string) =>
     apiFetch<{ ok: boolean; url: string; downloadedPath?: string; message: string }>(
       '/api/wiki/install',
-      { method: 'POST', body: JSON.stringify({}) },
+      { method: 'POST', body: JSON.stringify(installDir ? { installDir } : {}) },
     ),
 
   updateWikiSettings: (payload: { url?: string; token?: string; clearToken?: boolean }) =>
