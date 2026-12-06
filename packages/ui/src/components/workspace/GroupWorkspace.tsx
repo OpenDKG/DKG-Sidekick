@@ -398,6 +398,21 @@ export function GroupWorkspace({
   }, []);
 
   useEffect(() => {
+    const syncHeight = () => {
+      const el = messageInputRef.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(148, Math.max(36, el.scrollHeight))}px`;
+    };
+    syncHeight();
+    const el = messageInputRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncHeight());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [chatText, selectedGroupId, focusReading, isCompactMode]);
+
+  useEffect(() => {
     if (!replyTo) return;
     const raf = window.requestAnimationFrame(() => {
       const el = messageInputRef.current;
@@ -2921,8 +2936,8 @@ export function GroupWorkspace({
                       ? 'You are muted in this group'
                       : 'Message group, paste image (Ctrl+V), or @agent…'
                   }
-                  style={{ minHeight: '34px', maxHeight: '148px' }}
-                  className="cozy-scroll flex-1 resize-none rounded-2xl bg-[var(--surface-card)] px-3 py-1.5 text-[11.5px] leading-snug text-[var(--text-primary)] border border-[var(--border-subtle)] focus:outline-none"
+                  style={{ minHeight: '36px', maxHeight: '148px' }}
+                  className="cozy-scroll flex-1 resize-none rounded-xl bg-[var(--surface-card)] px-3.5 py-2 text-[11.5px] leading-snug text-[var(--text-primary)] border border-[var(--border-subtle)] focus:outline-none"
                 />
                 <button
                   type="button"

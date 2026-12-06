@@ -184,6 +184,7 @@ export function MagicInput({
   const [customAgentHandle, setCustomAgentHandle] = useState('');
 
   const recipientBtnRef = useRef<HTMLButtonElement | null>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const recipientMenuRef = useRef<HTMLDivElement | null>(null);
   const visibilityBtnRef = useRef<HTMLButtonElement | null>(null);
   const visibilityMenuRef = useRef<HTMLDivElement | null>(null);
@@ -217,6 +218,21 @@ export function MagicInput({
 
   // Instant <1 ms Micro-Tools evaluation
   const microToolResult = useMemo(() => evaluateMicroTool(text), [text]);
+
+  useEffect(() => {
+    const syncHeight = () => {
+      const el = composerTextareaRef.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(180, Math.max(44, el.scrollHeight))}px`;
+    };
+    syncHeight();
+    const el = composerTextareaRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncHeight());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, activeMode]);
 
   useEffect(() => {
     if (injectedText?.text && injectedText.nonce !== consumedInjectionNonce) {
@@ -999,6 +1015,7 @@ export function MagicInput({
           style={{ color: focused || text || voiceActive ? modeTheme.accentHex : '#64748b' }}
         />
         <textarea
+          ref={composerTextareaRef}
           data-composer="true"
           rows={2}
           value={text}
@@ -1007,9 +1024,6 @@ export function MagicInput({
           onChange={(e) => {
             setText(e.target.value);
             onTypingChange(e.target.value.trim().length > 0);
-            const el = e.currentTarget;
-            el.style.height = 'auto';
-            el.style.height = `${Math.min(180, Math.max(44, el.scrollHeight))}px`;
           }}
           style={{ minHeight: '44px', maxHeight: '180px' }}
           onFocus={() => setFocused(true)}

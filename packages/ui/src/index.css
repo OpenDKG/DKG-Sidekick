@@ -732,9 +732,9 @@ select:focus-visible,
   outline-offset: 2px;
 }
 
-input:not([type='checkbox']):not([type='radio']),
-textarea {
-  border-radius: 14px;
+input:not([type='checkbox']):not([type='radio']):not(.bg-transparent),
+textarea:not(.bg-transparent) {
+  border-radius: 12px;
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
