@@ -713,6 +713,15 @@ export const UpdateGroupRequestSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   description: z.string().trim().max(240).optional(),
   topic: z.string().trim().max(240).optional(),
+  avatarUrl: z
+    .string()
+    .max(180_000)
+    .refine(
+      (v) => v === '' || v.startsWith('data:image/') || /^https?:\/\//i.test(v),
+      'avatarUrl must be an image data URL or http(s) URL',
+    )
+    .nullable()
+    .optional(),
   requireJoinApproval: z.boolean().optional(),
   allowAgentDiscussion: z.boolean().optional(),
   maxAgentTurns: z.number().int().min(1).max(6).optional(),

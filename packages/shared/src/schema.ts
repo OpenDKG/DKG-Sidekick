@@ -361,6 +361,7 @@ export const ChatGroupSchema = z.object({
   name: z.string().min(1).max(80),
   description: z.string().max(240).optional(),
   topic: z.string().max(240).optional(),
+  avatarUrl: z.string().max(180_000).optional(),
   ownerActorId: z.string().min(1),
   requireJoinApproval: z.boolean().default(true),
   allowAgentDiscussion: z.boolean().default(true),

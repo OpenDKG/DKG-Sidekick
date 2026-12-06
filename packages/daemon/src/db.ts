@@ -760,6 +760,7 @@ export class DaemonStore {
         name TEXT NOT NULL,
         description TEXT,
         topic TEXT,
+        avatar_url TEXT,
         owner_actor_id TEXT NOT NULL,
         require_join_approval INTEGER NOT NULL DEFAULT 1,
         allow_agent_discussion INTEGER NOT NULL DEFAULT 1,
@@ -978,6 +979,9 @@ export class DaemonStore {
     }
     if (!groupCols.some((c) => String(c.name) === 'current_key_version')) {
       this.db.exec(`ALTER TABLE chat_groups ADD COLUMN current_key_version INTEGER NOT NULL DEFAULT 1;`);
+    }
+    if (!groupCols.some((c) => String(c.name) === 'avatar_url')) {
+      this.db.exec(`ALTER TABLE chat_groups ADD COLUMN avatar_url TEXT;`);
     }
 
     this.db.exec(`
@@ -2471,6 +2475,9 @@ export class DaemonStore {
       name: String(row.name),
       ...(row.description ? { description: String(row.description) } : {}),
       ...(row.topic ? { topic: String(row.topic) } : {}),
+      ...(typeof row.avatar_url === 'string' && row.avatar_url
+        ? { avatarUrl: row.avatar_url }
+        : {}),
       ownerActorId: String(row.owner_actor_id),
       requireJoinApproval: Number(row.require_join_approval ?? 1) === 1,
       allowAgentDiscussion: Number(row.allow_agent_discussion ?? 1) === 1,
@@ -2695,10 +2702,16 @@ export class DaemonStore {
 
     const patch = UpdateGroupRequestSchema.parse(rawPatch);
     const now = nowIso();
+    const nextAvatarUrl =
+      patch.avatarUrl === undefined
+        ? (existing.avatarUrl ?? null)
+        : patch.avatarUrl === null || patch.avatarUrl.trim() === ''
+          ? null
+          : patch.avatarUrl.trim();
     this.db
       .prepare(
         `UPDATE chat_groups
-         SET name = ?, description = ?, topic = ?, require_join_approval = ?, allow_agent_discussion = ?, max_agent_turns = ?, slow_mode_seconds = ?, max_members = ?, updated_at = ?
+         SET name = ?, description = ?, topic = ?, avatar_url = ?, require_join_approval = ?, allow_agent_discussion = ?, max_agent_turns = ?, slow_mode_seconds = ?, max_members = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -2707,6 +2720,7 @@ export class DaemonStore {
           ? patch.description.trim() || null
           : existing.description ?? null,
         patch.topic !== undefined ? patch.topic.trim() || null : existing.topic ?? null,
+        nextAvatarUrl,
         patch.requireJoinApproval !== undefined
           ? patch.requireJoinApproval
             ? 1
