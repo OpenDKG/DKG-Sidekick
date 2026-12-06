@@ -572,8 +572,8 @@ export class DkgWikiBridge {
     }
   }
 
-  /** Locate a locally installed DKG-Wiki desktop binary or workspace server. */
-  private findLocalWikiInstall(): { kind: 'binary' | 'node'; path: string; cwd?: string } | null {
+  /** Locate a locally installed DKG-Wiki desktop binary or workspace repo. */
+  private findLocalWikiInstall(): { kind: 'binary' | 'cli'; path: string; cwd: string } | null {
     const home = os.homedir();
     const localAppData = process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local');
     const programFiles = process.env.ProgramFiles ?? 'C:\\Program Files';
@@ -585,7 +585,10 @@ export class DkgWikiBridge {
             path.join(programFiles, 'DKG-Wiki', 'dkg-wiki.exe'),
           ]
         : process.platform === 'darwin'
-          ? ['/Applications/DKG-Wiki.app/Contents/MacOS/dkg-wiki', path.join(home, 'Applications', 'DKG-Wiki.app', 'Contents', 'MacOS', 'dkg-wiki')]
+          ? [
+              '/Applications/DKG-Wiki.app/Contents/MacOS/dkg-wiki',
+              path.join(home, 'Applications', 'DKG-Wiki.app', 'Contents', 'MacOS', 'dkg-wiki'),
+            ]
           : [path.join(home, '.local', 'bin', 'dkg-wiki'), '/usr/local/bin/dkg-wiki'];
 
     for (const candidate of binaryCandidates) {
@@ -594,15 +597,17 @@ export class DkgWikiBridge {
       }
     }
 
-    const nodeDirs = [
+    const repoDirs = [
+      path.join(this.dataDir, 'dkg-wiki'),
+      path.join(home, 'DKG-Wiki'),
       path.join(home, '.dkg-wiki'),
       path.resolve(process.cwd(), '..', 'DKG Wikijs'),
       path.resolve(process.cwd(), '..', 'DKG-Wiki'),
     ];
-    for (const dir of nodeDirs) {
-      const serverEntry = path.join(dir, 'packages', 'server', 'dist', 'index.js');
-      if (fs.existsSync(serverEntry)) {
-        return { kind: 'node', path: serverEntry, cwd: dir };
+    for (const dir of repoDirs) {
+      const cliEntry = path.join(dir, 'apps', 'cli', 'src', 'main.ts');
+      if (fs.existsSync(cliEntry)) {
+        return { kind: 'cli', path: cliEntry, cwd: dir };
       }
     }
     return null;
@@ -633,12 +638,38 @@ export class DkgWikiBridge {
       };
     }
 
+    const port = (() => {
+      try {
+        return new URL(url).port || '3929';
+      } catch {
+        return '3929';
+      }
+    })();
+
     try {
-      const child =
-        found.kind === 'binary'
-          ? spawn(found.path, [], { cwd: found.cwd, detached: true, stdio: 'ignore', windowsHide: true })
-          : spawn(process.execPath, [found.path], { cwd: found.cwd, detached: true, stdio: 'ignore', windowsHide: true });
-      child.unref();
+      if (found.kind === 'binary') {
+        spawn(found.path, [], {
+          cwd: found.cwd,
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+        }).unref();
+      } else {
+        const dbPath = path.join(found.cwd, 'data', 'opendkg.sqlite');
+        if (process.platform === 'win32') {
+          spawn(
+            'cmd.exe',
+            ['/d', '/s', '/c', `pnpm exec tsx apps/cli/src/main.ts serve --database "${dbPath}" --port ${port}`],
+            { cwd: found.cwd, detached: true, stdio: 'ignore', windowsHide: true },
+          ).unref();
+        } else {
+          spawn(
+            'pnpm',
+            ['exec', 'tsx', 'apps/cli/src/main.ts', 'serve', '--database', dbPath, '--port', port],
+            { cwd: found.cwd, detached: true, stdio: 'ignore' },
+          ).unref();
+        }
+      }
     } catch (err) {
       return {
         ok: false,
@@ -666,7 +697,10 @@ export class DkgWikiBridge {
     };
   }
 
-  /** Download the latest OS-native DKG-Wiki release from GitHub and run the installer automatically. */
+  /**
+   * Download & run the latest OS-native DKG-Wiki release installer, or fall back to
+   * OpenDKG/DKG-Wiki's official one-shot install.ps1 / install.sh script automatically.
+   */
   public async installAndLaunchWiki(): Promise<{
     ok: boolean;
     url: string;
@@ -679,61 +713,103 @@ export class DkgWikiBridge {
       return { ok: true, url, message: existing.message };
     }
 
+    const dlDir = path.join(this.dataDir, 'downloads');
+    fs.mkdirSync(dlDir, { recursive: true });
+
+    // 1. Check latest GitHub Release for a native desktop installer asset first.
     try {
       const relRes = await this.fetchFn(
         'https://api.github.com/repos/OpenDKG/DKG-Wiki/releases/latest',
         { headers: { accept: 'application/vnd.github+json', 'user-agent': 'DKG-Sidekick/1.5' } },
       );
-      if (!relRes.ok) {
+      if (relRes.ok) {
+        const rel = (await relRes.json()) as {
+          assets?: Array<{ name: string; browser_download_url: string }>;
+        };
+        const assets = rel.assets ?? [];
+        const matcher =
+          process.platform === 'win32'
+            ? (n: string) => /setup\.exe$|\.msi$|\.exe$/i.test(n)
+            : process.platform === 'darwin'
+              ? (n: string) => /\.dmg$/i.test(n)
+              : (n: string) => /\.AppImage$|\.deb$/i.test(n);
+        const asset = assets.find((a) => matcher(a.name));
+        if (asset) {
+          const dest = path.join(dlDir, path.basename(asset.name));
+          const binRes = await this.fetchFn(asset.browser_download_url);
+          if (binRes.ok) {
+            fs.writeFileSync(dest, Buffer.from(await binRes.arrayBuffer()));
+            if (process.platform === 'win32') {
+              spawn('cmd', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+            } else if (process.platform === 'darwin') {
+              spawn('open', [dest], { detached: true, stdio: 'ignore' }).unref();
+            } else {
+              fs.chmodSync(dest, 0o755);
+              spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+            }
+            return {
+              ok: true,
+              url,
+              downloadedPath: dest,
+              message: `Downloaded & launched ${asset.name} — DKG-Wiki will connect automatically once installed.`,
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall through to official one-shot script installer
+    }
+
+    // 2. Fallback: download and execute OpenDKG/DKG-Wiki's official one-shot installer script.
+    try {
+      const isWin = process.platform === 'win32';
+      const scriptName = isWin ? 'dkg-wiki-install.ps1' : 'dkg-wiki-install.sh';
+      const scriptUrl = isWin
+        ? 'https://raw.githubusercontent.com/OpenDKG/DKG-Wiki/main/scripts/install.ps1'
+        : 'https://raw.githubusercontent.com/OpenDKG/DKG-Wiki/main/scripts/install.sh';
+      const scriptRes = await this.fetchFn(scriptUrl, {
+        headers: { 'user-agent': 'DKG-Sidekick/1.5' },
+      });
+      if (!scriptRes.ok) {
         return {
           ok: false,
           url,
-          message: `No published DKG-Wiki release found yet (HTTP ${relRes.status}).`,
+          message: `Could not download DKG-Wiki installer script (HTTP ${scriptRes.status}).`,
         };
       }
-      const rel = (await relRes.json()) as {
-        assets?: Array<{ name: string; browser_download_url: string }>;
+      const scriptPath = path.join(dlDir, scriptName);
+      fs.writeFileSync(scriptPath, await scriptRes.text(), 'utf8');
+
+      const installDir = path.join(this.dataDir, 'dkg-wiki');
+      const port = (() => {
+        try {
+          return new URL(url).port || '3929';
+        } catch {
+          return '3929';
+        }
+      })();
+      const env = {
+        ...process.env,
+        OPENDKG_DIR: installDir,
+        OPENDKG_PORT: port,
       };
-      const assets = rel.assets ?? [];
-      const matcher =
-        process.platform === 'win32'
-          ? (n: string) => /setup\.exe$|\.msi$|\.exe$/i.test(n)
-          : process.platform === 'darwin'
-            ? (n: string) => /\.dmg$/i.test(n)
-            : (n: string) => /\.AppImage$|\.deb$/i.test(n);
-      const asset = assets.find((a) => matcher(a.name));
-      if (!asset) {
-        return {
-          ok: false,
-          url,
-          message: `No installer asset found for ${process.platform} in latest DKG-Wiki release.`,
-        };
-      }
 
-      const dlDir = path.join(this.dataDir, 'downloads');
-      fs.mkdirSync(dlDir, { recursive: true });
-      const dest = path.join(dlDir, path.basename(asset.name));
-      const binRes = await this.fetchFn(asset.browser_download_url);
-      if (!binRes.ok) {
-        return { ok: false, url, message: `Failed to download ${asset.name} (HTTP ${binRes.status}).` };
-      }
-      const buf = Buffer.from(await binRes.arrayBuffer());
-      fs.writeFileSync(dest, buf);
-
-      if (process.platform === 'win32') {
-        spawn('cmd', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-      } else if (process.platform === 'darwin') {
-        spawn('open', [dest], { detached: true, stdio: 'ignore' }).unref();
+      if (isWin) {
+        spawn(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+          { env, detached: true, stdio: 'ignore', windowsHide: true },
+        ).unref();
       } else {
-        fs.chmodSync(dest, 0o755);
-        spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+        fs.chmodSync(scriptPath, 0o755);
+        spawn('bash', [scriptPath], { env, detached: true, stdio: 'ignore' }).unref();
       }
 
       return {
         ok: true,
         url,
-        downloadedPath: dest,
-        message: `Downloaded & launched ${asset.name} — DKG-Wiki will connect automatically once installed.`,
+        downloadedPath: scriptPath,
+        message: `Installing DKG-Wiki into ${installDir} in the background — it will start and connect automatically on port ${port}.`,
       };
     } catch (err) {
       return {
