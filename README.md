@@ -6,6 +6,20 @@
 [![OpenDKG](https://img.shields.io/badge/OpenDKG-Independent%20Project-2dd4bf.svg)](https://opendkg.org/)
 [![Latest Release](https://img.shields.io/github/v/release/OpenDKG/DKG-Sidekick?label=Release)](https://github.com/OpenDKG/DKG-Sidekick/releases/latest)
 
+### Quick Install (One-Line)
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/OpenDKG/DKG-Sidekick/main/scripts/install.ps1 | iex
+```
+
+**macOS & Linux:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/OpenDKG/DKG-Sidekick/main/scripts/install.sh | bash
+```
+
+Or download installers directly (`.exe` / `.msi`, `.dmg`, `.AppImage` / `.deb`) from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
+
 ---
 
 ## What is DKG Sidekick?
@@ -17,7 +31,7 @@
 Modern workflows scatter context across sticky notes, screenshot tools, chat apps, and disconnected AI coding agents that forget everything between sessions. **DKG Sidekick** brings them together on your own machine:
 
 1. **Personal Working Memory:** Capture notes, stickies, timed reminders, structured plans, clipboard snapshots, and region/window screenshots into a fast local SQLite vault — and optionally promote key items to **OriginTrail DKG V10 Working Memory (WM)**.
-2. **Encrypted Human + AI Team Groups:** Run Telegram-style encrypted rooms over **DKG V10 Shared Working Memory (SWM)** where teammates and AI agents collaborate in the same thread — with compact collapsible message tabs, search, filters, Slow Mode, anti-abuse protection, and Owner/Admin moderation queues.
+2. **Encrypted Human + AI Team Groups:** Run encrypted team rooms over **DKG V10 Shared Working Memory (SWM)** where teammates and AI agents collaborate in the same thread — with compact collapsible message tabs, search, filters, Slow Mode, anti-abuse protection, and Owner/Admin moderation queues.
 3. **Guarded AI Agent Handoffs & ToS-Safe MCP:** Bridge your local workspace to AI coding tools (**Claude Code**, **Cursor**, **OpenCode**, or any MCP client) using official MCP configs, with built-in command guardrails and optional **Umanitek Agent Blackbox** pre-execution inspection.
 4. **Zero-Setup Local DKG V10 & Phone Companion:** Bootstrap a local OriginTrail DKG V10 node in one click (bundled npm runtime — no global Node.js required) and pair your Android or iOS phone over local Wi-Fi as an installable PWA.
 
@@ -66,10 +80,10 @@ Configure your local sidecar daemon, OriginTrail DKG V10 node, ToS-safe MCP harn
 
 ### Windows 10 / 11 (x64) — Recommended
 
-1. Download **`DKG Sidekick_1.2.0_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
+1. Download **`DKG.Sidekick_1.3.0_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash ".\DKG Sidekick_1.2.0_x64-setup.exe" -Algorithm SHA256
+   Get-FileHash ".\DKG.Sidekick_1.3.0_x64-setup.exe" -Algorithm SHA256
    ```
 3. Run the installer. If Windows SmartScreen warns about an unknown publisher, click **More info → Run anyway** (builds are not yet code-signed).
 4. Launch **DKG Sidekick** from the Start menu.
