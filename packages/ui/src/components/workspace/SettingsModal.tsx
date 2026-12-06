@@ -726,7 +726,7 @@ export function SettingsModal({
               className="font-mono-axiom text-[9px] font-bold uppercase tracking-[0.18em]"
               style={{ color: modeTheme.accentHex }}
             >
-              SIDEKICK WORKSPACE · V1.3.0
+              SIDEKICK WORKSPACE · V1.3.1
             </p>
             <h3 id="settings-modal-title" className="text-sm font-bold text-[var(--text-primary)]">
               Settings

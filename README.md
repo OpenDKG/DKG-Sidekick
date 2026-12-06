@@ -80,10 +80,10 @@ Configure your local sidecar daemon, OriginTrail DKG V10 node, ToS-safe MCP harn
 
 ### Windows 10 / 11 (x64) — Recommended
 
-1. Download **`DKG.Sidekick_1.3.0_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
+1. Download **`DKG.Sidekick_1.3.1_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash ".\DKG.Sidekick_1.3.0_x64-setup.exe" -Algorithm SHA256
+   Get-FileHash ".\DKG.Sidekick_1.3.1_x64-setup.exe" -Algorithm SHA256
    ```
 3. Run the installer. If Windows SmartScreen warns about an unknown publisher, click **More info → Run anyway** (builds are not yet code-signed).
 4. Launch **DKG Sidekick** from the Start menu.
