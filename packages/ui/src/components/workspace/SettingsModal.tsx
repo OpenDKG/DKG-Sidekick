@@ -1400,14 +1400,24 @@ export function SettingsModal({
             )}
           </div>
 
-          {/* DKG V10 Bridge Status */}
-          <div
-            className="rounded-2xl p-3"
+          {/* DKG V10 Local / Remote Bridge Diagnostics (collapsible when using Cloud Relay) */}
+          <details
+            className="group rounded-2xl p-3"
             style={{
               background: 'var(--surface-card)',
               border: '1px solid var(--border-subtle)',
             }}
           >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+              <span>Advanced · Local / Remote DKG V10 Node</span>
+              <span className="font-mono-axiom text-[9.5px] text-[var(--text-muted)] group-open:hidden">
+                Optional ▾
+              </span>
+              <span className="font-mono-axiom hidden text-[9.5px] text-[var(--text-muted)] group-open:inline">
+                Hide ▴
+              </span>
+            </summary>
+            <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
                 <span>OriginTrail DKG V10 (WM / SWM)</span>
@@ -1585,7 +1595,8 @@ export function SettingsModal({
                 </p>
               )}
             </div>
-          </div>
+            </div>
+          </details>
           </>
           )}
 

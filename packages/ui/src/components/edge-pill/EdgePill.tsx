@@ -488,27 +488,27 @@ export function EdgePill({
       whileTap={{ scale: 0.96 }}
       transition={SPRING_COZY}
       className={cn(
-        'glass-2030-panel select-none-chrome group relative flex h-[108px] w-[48px] cursor-pointer flex-col items-center justify-between overflow-visible py-2.5 cozy-morph focus:outline-none',
-        isRight ? 'rounded-l-[22px] rounded-r-[12px]' : 'rounded-r-[22px] rounded-l-[12px]',
+        'glass-2030-panel select-none-chrome group relative flex h-[118px] w-[54px] cursor-pointer flex-col items-center justify-between overflow-visible py-3 cozy-morph focus:outline-none',
+        isRight ? 'rounded-l-[26px] rounded-r-[14px]' : 'rounded-r-[26px] rounded-l-[14px]',
       )}
       style={{
         color: 'var(--text-primary)',
-        border: `1px solid ${modeTheme.accentHex}75`,
-        boxShadow: `var(--panel-shadow), 0 0 20px -4px ${modeTheme.glowRgba}`,
+        border: `1px solid ${modeTheme.accentHex}70`,
+        boxShadow: `var(--panel-shadow), inset 0 1px 0.5px rgba(255,255,255,0.42), 0 0 22px -6px ${modeTheme.glowRgba}`,
       }}
     >
       {hasRunningHandoff && (
         <svg
           aria-hidden="true"
-          viewBox="0 0 56 116"
-          className="pointer-events-none absolute -inset-1 h-[116px] w-[56px]"
+          viewBox="0 0 62 126"
+          className="pointer-events-none absolute -inset-1 h-[126px] w-[62px]"
         >
           <rect
             x="2"
             y="2"
-            width="52"
-            height="112"
-            rx="20"
+            width="58"
+            height="122"
+            rx="24"
             fill="none"
             stroke={modeTheme.accentHex}
             strokeWidth="2.2"
@@ -522,12 +522,12 @@ export function EdgePill({
       <span
         aria-hidden="true"
         className={cn(
-          'absolute top-3 bottom-3 w-[3px] rounded-full cozy-morph',
-          isRight ? 'right-[3px]' : 'left-[3px]',
+          'absolute top-3.5 bottom-3.5 w-[3px] rounded-full cozy-morph',
+          isRight ? 'right-[3.5px]' : 'left-[3.5px]',
         )}
         style={{
           background: `linear-gradient(180deg, ${modeTheme.accentHex}, ${modeTheme.secondaryHex})`,
-          boxShadow: `0 0 10px ${modeTheme.accentHex}`,
+          boxShadow: `0 0 10px ${modeTheme.accentHex}88`,
         }}
       />
 
@@ -537,7 +537,7 @@ export function EdgePill({
           animate={{ scale: 1 }}
           transition={SPRING_COZY}
           className={cn(
-            'font-mono-axiom absolute -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-slate-950 shadow-md',
+            'font-mono-axiom absolute -top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white shadow-md',
             isRight ? '-left-1.5' : '-right-1.5',
           )}
           style={{
@@ -552,17 +552,24 @@ export function EdgePill({
       <div className="flex items-center gap-1">
         <span
           className={cn(
-            'h-1.5 w-1.5 rounded-full transition-colors',
+            'h-2 w-2 rounded-full transition-colors',
             dkgConnected ? 'animate-pulse' : '',
           )}
           style={{
-            backgroundColor: dkgConnected ? '#34d399' : '#fbbf24',
-            boxShadow: dkgConnected ? '0 0 6px #34d399' : '0 0 6px #fbbf24',
+            backgroundColor: dkgConnected ? '#10b981' : '#f59e0b',
+            boxShadow: dkgConnected ? '0 0 8px rgba(16, 185, 129, 0.72)' : '0 0 8px rgba(245, 158, 11, 0.65)',
           }}
         />
       </div>
 
-      <div className="relative flex items-center justify-center">
+      <div
+        className="relative flex h-10 w-10 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105"
+        style={{
+          background: modeTheme.softTintRgba,
+          border: `1px solid ${modeTheme.accentHex}38`,
+          boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35)`,
+        }}
+      >
         <PocketBot
           mood={effectiveMood}
           mode={mode}
@@ -576,7 +583,7 @@ export function EdgePill({
       </div>
 
       <span
-        className="font-mono-axiom text-[8px] font-semibold uppercase tracking-[0.14em] opacity-85"
+        className="font-mono-axiom text-[8.5px] font-bold uppercase tracking-[0.14em]"
         style={{ color: modeTheme.accentHex }}
       >
         {modeTheme.shortLabel}

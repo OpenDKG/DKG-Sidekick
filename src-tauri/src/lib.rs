@@ -239,7 +239,7 @@ fn should_apply_initial_window_placement(window_visible: bool, current_mode: &st
 fn mode_logical_size(mode: &str, pill_size: (f64, f64)) -> (f64, f64) {
     match mode {
         "expanded" => (EXPANDED_WIDTH, EXPANDED_HEIGHT),
-        "sidebar" => (540.0, 960.0),
+        "sidebar" => (596.0, 960.0),
         "capture_picker" => (860.0, 640.0),
         "micro" => (MICRO_WIDTH, MICRO_HEIGHT),
         _ => pill_size,
@@ -454,7 +454,7 @@ fn apply_window_geometry(
             .and_then(|s| s.ui_scale.lock().ok().map(|g| *g))
             .unwrap_or(DEFAULT_UI_SCALE)
             .clamp(0.9, 1.35);
-        target_w = (540.0 * ui_scale).round();
+        target_w = (596.0 * ui_scale).round();
         if let Some(monitor) = target_monitor.as_ref() {
             let scale = monitor.scale_factor().max(0.5);
             let wa = monitor.work_area();

@@ -3369,7 +3369,7 @@ export function App() {
                   isFullScreenMobile
                     ? 'h-full w-full rounded-none'
                     : isFullHeightSidebar
-                      ? 'h-[calc(100vh-16px)] w-[540px] max-w-[calc(100vw-16px)] rounded-[24px]'
+                      ? 'h-[calc(100vh-16px)] w-[580px] max-w-[calc(100vw-16px)] rounded-[28px]'
                       : 'h-[668px] max-h-[calc(100vh-14px)] w-[460px] max-w-[calc(100vw-14px)] rounded-[28px]',
                 )}
                 style={
