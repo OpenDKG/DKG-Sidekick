@@ -6,6 +6,11 @@ export interface ReminderSchedulerOptions {
   store: DaemonStore;
   broadcast: (event: DaemonWsEvent) => void;
   intervalMs?: number;
+  /**
+   * Whether anyone can receive the alert right now (e.g. a UI WebSocket client is connected).
+   * While false, due reminders stay unmarked so they fire once a client is back (#243).
+   */
+  hasListeners?: () => boolean;
 }
 
 /**
@@ -15,12 +20,14 @@ export class ReminderScheduler {
   private readonly store: DaemonStore;
   private readonly broadcast: (event: DaemonWsEvent) => void;
   private readonly intervalMs: number;
+  private readonly hasListeners: () => boolean;
   private timer: NodeJS.Timeout | undefined;
 
   constructor(options: ReminderSchedulerOptions) {
     this.store = options.store;
     this.broadcast = options.broadcast;
     this.intervalMs = options.intervalMs ?? 3_000;
+    this.hasListeners = options.hasListeners ?? (() => true);
   }
 
   public start(): void {
@@ -40,6 +47,7 @@ export class ReminderScheduler {
   }
 
   public checkDueReminders(referenceDate: Date = new Date()): WorkspaceItem[] {
+    if (!this.hasListeners()) return [];
     const nowIso = referenceDate.toISOString();
     const due = this.store.getDueReminders(nowIso);
     for (const item of due) {

@@ -939,6 +939,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
     store,
     broadcast,
     intervalMs: config.reminderPollMs,
+    hasListeners: () => wsHub.clientCount > 0,
   });
 
   const resolveLoopbackBaseUrl = (req: IncomingMessage): string => {

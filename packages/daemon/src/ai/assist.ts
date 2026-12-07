@@ -28,6 +28,8 @@ export interface AiAssistOptions {
   fetchFn?: FetchLike;
   opencodeCliRunner?: (prompt: string, timeoutMs: number) => Promise<string>;
   now?: Date;
+  /** Aborts in-flight provider calls (e.g. a stopped group discussion) and skips fallbacks. */
+  signal?: AbortSignal;
 }
 
 const SYSTEM_PROMPT = `You are a workspace AI writing and structuring assistant for DKG Mini.
@@ -654,20 +656,37 @@ function parseOpenCodeAssistText(rawText: string, request: AiAssistRequest): AiA
   return normalizeProviderResponse(parsed, 'opencode', request);
 }
 
+/** A per-call timeout signal, also aborted when the caller's `outer` signal aborts. */
+function timeoutSignal(
+  timeoutMs: number,
+  outer?: AbortSignal,
+): { signal: AbortSignal; dispose: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return {
+    signal: outer ? AbortSignal.any([controller.signal, outer]) : controller.signal,
+    dispose: () => clearTimeout(timer),
+  };
+}
+
+function abortError(): Error {
+  return Object.assign(new Error('AI assist aborted'), { name: 'AbortError' });
+}
+
 async function callOpenCodeAssist(
   request: AiAssistRequest,
   opencodeUrl: string,
   fetchFn: FetchLike,
   now: Date,
+  outerSignal?: AbortSignal,
 ): Promise<AiAssistResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
+  const timeout = timeoutSignal(30_000, outerSignal);
   try {
     const sessionRes = await fetchFn(`${opencodeUrl}/session`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'dkg-mini-ai-assist' }),
-      signal: controller.signal,
+      signal: timeout.signal,
     });
     if (!sessionRes.ok) {
       throw new Error(`OpenCode session failed with HTTP ${sessionRes.status}`);
@@ -682,7 +701,7 @@ async function callOpenCodeAssist(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ parts: [{ type: 'text', text: prompt }] }),
-      signal: controller.signal,
+      signal: timeout.signal,
     });
     if (!msgRes.ok) {
       throw new Error(`OpenCode message failed with HTTP ${msgRes.status}`);
@@ -695,7 +714,7 @@ async function callOpenCodeAssist(
       msgData.parts?.map((p) => p.text ?? '').join('\n').trim() || msgData.content || '';
     return parseOpenCodeAssistText(rawText, request);
   } finally {
-    clearTimeout(timer);
+    timeout.dispose();
   }
 }
 
@@ -704,9 +723,9 @@ async function callOpenRouterAssist(
   apiKey: string,
   fetchFn: FetchLike,
   now: Date,
+  outerSignal?: AbortSignal,
 ): Promise<AiAssistResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14_000);
+  const timeout = timeoutSignal(14_000, outerSignal);
   try {
     const res = await fetchFn('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
@@ -722,7 +741,7 @@ async function callOpenRouterAssist(
           { role: 'user', content: buildUserPrompt(request, now) },
         ],
       }),
-      signal: controller.signal,
+      signal: timeout.signal,
     });
     if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
     const data = (await res.json()) as {
@@ -732,7 +751,7 @@ async function callOpenRouterAssist(
     const parsed = extractJsonObject(rawText) as Record<string, unknown>;
     return normalizeProviderResponse(parsed, 'openrouter', request);
   } finally {
-    clearTimeout(timer);
+    timeout.dispose();
   }
 }
 
@@ -741,9 +760,9 @@ async function callAnthropicAssist(
   apiKey: string,
   fetchFn: FetchLike,
   now: Date,
+  outerSignal?: AbortSignal,
 ): Promise<AiAssistResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14_000);
+  const timeout = timeoutSignal(14_000, outerSignal);
   try {
     const res = await fetchFn('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -758,7 +777,7 @@ async function callAnthropicAssist(
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: buildUserPrompt(request, now) }],
       }),
-      signal: controller.signal,
+      signal: timeout.signal,
     });
     if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}`);
     const data = (await res.json()) as {
@@ -768,7 +787,7 @@ async function callAnthropicAssist(
     const parsed = extractJsonObject(rawText) as Record<string, unknown>;
     return normalizeProviderResponse(parsed, 'anthropic', request);
   } finally {
-    clearTimeout(timer);
+    timeout.dispose();
   }
 }
 
@@ -777,9 +796,9 @@ async function callGeminiAssist(
   apiKey: string,
   fetchFn: FetchLike,
   now: Date,
+  outerSignal?: AbortSignal,
 ): Promise<AiAssistResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14_000);
+  const timeout = timeoutSignal(14_000, outerSignal);
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetchFn(url, {
@@ -794,7 +813,7 @@ async function callGeminiAssist(
         ],
         generationConfig: { responseMimeType: 'application/json' },
       }),
-      signal: controller.signal,
+      signal: timeout.signal,
     });
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
     const data = (await res.json()) as {
@@ -804,7 +823,7 @@ async function callGeminiAssist(
     const parsed = extractJsonObject(rawText) as Record<string, unknown>;
     return normalizeProviderResponse(parsed, 'gemini', request);
   } finally {
-    clearTimeout(timer);
+    timeout.dispose();
   }
 }
 
@@ -814,9 +833,9 @@ async function callOllamaAssist(
   ollamaModel: string,
   fetchFn: FetchLike,
   now: Date,
+  outerSignal?: AbortSignal,
 ): Promise<AiAssistResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
+  const timeout = timeoutSignal(12_000, outerSignal);
   try {
     const res = await fetchFn(`${ollamaHost}/api/chat`, {
       method: 'POST',
@@ -830,7 +849,7 @@ async function callOllamaAssist(
           { role: 'user', content: buildUserPrompt(request, now) },
         ],
       }),
-      signal: controller.signal,
+      signal: timeout.signal,
     });
     if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
     const data = (await res.json()) as { message?: { content?: string }; response?: string };
@@ -838,7 +857,7 @@ async function callOllamaAssist(
     const parsed = extractJsonObject(rawText) as Record<string, unknown>;
     return normalizeProviderResponse(parsed, 'ollama', request);
   } finally {
-    clearTimeout(timer);
+    timeout.dispose();
   }
 }
 
@@ -872,6 +891,8 @@ export async function runAiAssist(
   const apiKey = options.apiKeyOverride ?? options.config.aiProviderApiKey;
   const now = options.now ?? new Date();
   const providerOnly = PROVIDER_ONLY_ACTIONS.has(request.action);
+  const signal = options.signal;
+  if (signal?.aborted) throw abortError();
 
   if (provider === 'heuristic') {
     if (providerOnly) throw new AiProviderRequiredError(request.action);
@@ -886,8 +907,9 @@ export async function runAiAssist(
       allowProcessScan: !options.fetchFn,
     });
     try {
-      return await callOpenCodeAssist(request, resolvedUrl, fetchFn, now);
+      return await callOpenCodeAssist(request, resolvedUrl, fetchFn, now, signal);
     } catch (err) {
+      if (signal?.aborted) throw abortError();
       if (!options.opencodeCliRunner && options.fetchFn) {
         throw err;
       }
@@ -902,33 +924,36 @@ export async function runAiAssist(
   if (provider === 'opencode') {
     attempts.push(callOpenCodeWithDiscovery);
   } else if (provider === 'openrouter') {
-    if (apiKey) attempts.push(() => callOpenRouterAssist(request, apiKey, fetchFn, now));
+    if (apiKey) attempts.push(() => callOpenRouterAssist(request, apiKey, fetchFn, now, signal));
   } else if (provider === 'anthropic') {
-    if (apiKey) attempts.push(() => callAnthropicAssist(request, apiKey, fetchFn, now));
+    if (apiKey) attempts.push(() => callAnthropicAssist(request, apiKey, fetchFn, now, signal));
   } else if (provider === 'gemini') {
-    if (apiKey) attempts.push(() => callGeminiAssist(request, apiKey, fetchFn, now));
+    if (apiKey) attempts.push(() => callGeminiAssist(request, apiKey, fetchFn, now, signal));
   } else if (provider === 'ollama') {
-    attempts.push(() => callOllamaAssist(request, ollamaHost, ollamaModel, fetchFn, now));
+    attempts.push(() => callOllamaAssist(request, ollamaHost, ollamaModel, fetchFn, now, signal));
   } else {
     attempts.push(callOpenCodeWithDiscovery);
     const inferred = inferApiProviderFromKey(apiKey);
     if (inferred === 'openrouter') {
-      attempts.push(() => callOpenRouterAssist(request, apiKey, fetchFn, now));
+      attempts.push(() => callOpenRouterAssist(request, apiKey, fetchFn, now, signal));
     } else if (inferred === 'anthropic') {
-      attempts.push(() => callAnthropicAssist(request, apiKey, fetchFn, now));
+      attempts.push(() => callAnthropicAssist(request, apiKey, fetchFn, now, signal));
     } else if (inferred === 'gemini') {
-      attempts.push(() => callGeminiAssist(request, apiKey, fetchFn, now));
+      attempts.push(() => callGeminiAssist(request, apiKey, fetchFn, now, signal));
     }
-    attempts.push(() => callOllamaAssist(request, ollamaHost, ollamaModel, fetchFn, now));
+    attempts.push(() => callOllamaAssist(request, ollamaHost, ollamaModel, fetchFn, now, signal));
   }
 
   for (const attempt of attempts) {
+    if (signal?.aborted) throw abortError();
     try {
       return await attempt();
     } catch {
       // Try next ban-safe provider before falling back to offline heuristic
     }
   }
+  // A stopped caller gets no heuristic reply either.
+  if (signal?.aborted) throw abortError();
 
   if (providerOnly) throw new AiProviderRequiredError(request.action);
   return runAiAssistHeuristic(request, now);
