@@ -52,12 +52,13 @@ function scheduleTone(
   freq: number,
   durationSec: number,
   type: OscillatorType = 'sine',
-  gainPeak = 0.06,
+  gainPeak = 0.09,
   delaySec = 0,
   slideToFreq?: number,
 ): void {
   const now = ctx.currentTime + delaySec;
   const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
   const gain = ctx.createGain();
 
   osc.type = type;
@@ -66,22 +67,29 @@ function scheduleTone(
     osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + durationSec);
   }
 
+  // Gentle low-pass filter keeps all tones warm, soft, and pleasant on the ears
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(2400, now);
+  filter.Q.setValueAtTime(0.7, now);
+
+  const attack = Math.min(0.012, durationSec * 0.2);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
-  osc.connect(gain);
+  osc.connect(filter);
+  filter.connect(gain);
   gain.connect(ctx.destination);
 
   osc.start(now);
-  osc.stop(now + durationSec + 0.025);
+  osc.stop(now + durationSec + 0.03);
 }
 
 function playTone(
   freq: number,
   durationSec: number,
   type: OscillatorType = 'sine',
-  gainPeak = 0.06,
+  gainPeak = 0.09,
   delaySec = 0,
   slideToFreq?: number,
 ): void {
@@ -116,46 +124,46 @@ export function setSoundMuted(muted: boolean): void {
 }
 
 export function playOpenChime(): void {
-  playTone(523.25, 0.11, 'sine', 0.045, 0, 659.25);
-  playTone(783.99, 0.15, 'triangle', 0.04, 0.055);
+  playTone(392.0, 0.13, 'sine', 0.09, 0, 493.88);   // G4 -> B4
+  playTone(587.33, 0.19, 'triangle', 0.075, 0.06);  // D5 warm air
 }
 
 export function playCloseChime(): void {
-  playTone(622.25, 0.11, 'sine', 0.036, 0, 440);
+  playTone(493.88, 0.13, 'sine', 0.08, 0, 392.0);   // B4 -> G4
 }
 
 export function playClickTick(): void {
-  playTone(740, 0.045, 'triangle', 0.024, 0, 880);
+  playTone(520, 0.055, 'sine', 0.075, 0, 620);      // Soft warm tactile tick
 }
 
 export function playSendChime(): void {
-  playTone(587.33, 0.09, 'triangle', 0.045, 0, 783.99);
-  playTone(987.77, 0.14, 'sine', 0.04, 0.06);
+  playTone(440.0, 0.1, 'sine', 0.095, 0, 554.37);   // A4 -> C#5
+  playTone(659.25, 0.17, 'triangle', 0.085, 0.055); // E5
 }
 
 export function playSuccessChime(): void {
-  playTone(523.25, 0.1, 'sine', 0.05, 0);
-  playTone(659.25, 0.1, 'sine', 0.05, 0.07);
-  playTone(1046.5, 0.2, 'triangle', 0.055, 0.14);
+  playTone(523.25, 0.12, 'sine', 0.1, 0);           // C5
+  playTone(659.25, 0.13, 'sine', 0.1, 0.075);       // E5
+  playTone(783.99, 0.24, 'triangle', 0.105, 0.15);  // G5 warm marimba
 }
 
 export function playAlertChime(): void {
-  playTone(880, 0.18, 'sine', 0.16, 0);
-  playTone(1174.66, 0.24, 'triangle', 0.15, 0.14);
+  playTone(659.25, 0.16, 'sine', 0.13, 0);          // E5
+  playTone(880.0, 0.24, 'triangle', 0.12, 0.12);    // A5
 }
 
 /**
- * Pleasant, unmistakable melodic double-bell alarm for due reminders.
+ * Pleasant, warm melodic double-bell alarm for due reminders (never shrill).
  */
 export function playReminderAlarm(): void {
-  playTone(1046.5, 0.18, 'sine', 0.18, 0);      // C6
-  playTone(1318.51, 0.18, 'sine', 0.18, 0.14);  // E6
-  playTone(1567.98, 0.24, 'triangle', 0.16, 0.28); // G6
-  playTone(2093.0, 0.34, 'sine', 0.15, 0.44);   // C7
+  playTone(587.33, 0.18, 'sine', 0.14, 0);          // D5
+  playTone(739.99, 0.18, 'sine', 0.14, 0.14);       // F#5
+  playTone(880.0, 0.24, 'triangle', 0.13, 0.28);    // A5
+  playTone(1174.66, 0.34, 'sine', 0.12, 0.44);      // D6
 
-  // Second gentle echo phrase
-  playTone(1567.98, 0.16, 'sine', 0.14, 0.88);
-  playTone(2093.0, 0.36, 'triangle', 0.15, 1.04);
+  // Gentle warm echo phrase
+  playTone(880.0, 0.16, 'sine', 0.11, 0.88);
+  playTone(1174.66, 0.36, 'triangle', 0.12, 1.04);
 }
 
 export function startReminderAlarmLoop(): void {
@@ -179,6 +187,6 @@ export function stopReminderAlarmLoop(): void {
 }
 
 export function playErrorChime(): void {
-  playTone(311.13, 0.12, 'triangle', 0.06, 0, 246.94);
-  playTone(233.08, 0.16, 'triangle', 0.055, 0.11);
+  playTone(293.66, 0.13, 'sine', 0.09, 0, 246.94);  // D4 -> B3
+  playTone(220.0, 0.18, 'triangle', 0.085, 0.11);   // A3
 }
