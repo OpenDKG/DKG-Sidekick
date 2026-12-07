@@ -3441,7 +3441,7 @@ export function App() {
                   blackboxHealthState={servicesHealth?.blackbox.state}
                   dkgHealthState={servicesHealth?.dkg.state}
                   wikiStatus={wikiStatus}
-                  appVersion="1.5.1"
+                  appVersion="1.5.2"
                   hasUpdateAvailable={Boolean(
                     updateStatus?.updateAvailable && !updateStatus?.isDismissed,
                   )}
