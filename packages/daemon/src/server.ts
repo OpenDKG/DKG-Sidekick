@@ -3770,6 +3770,24 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         return;
       }
 
+      if (method === 'POST' && pathname === '/api/wiki/sync') {
+        const rawBody = (await readJsonBody(req, SMALL_JSON_BODY_BYTES).catch(() => ({}))) as {
+          modes?: unknown;
+          limit?: unknown;
+        };
+        const modes = Array.isArray(rawBody.modes)
+          ? rawBody.modes.filter((m): m is string => typeof m === 'string')
+          : undefined;
+        const limit =
+          typeof rawBody.limit === 'number' && Number.isFinite(rawBody.limit)
+            ? Math.min(200, Math.max(1, Math.floor(rawBody.limit)))
+            : 100;
+        const items = store.listItems({ limit });
+        const result = await wikiBridge.syncItemsToWiki(items, { modes });
+        sendJson(res, result.ok ? 200 : result.needsToken ? 401 : 502, result);
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/wiki/promote') {
         const rawBody = await readJsonBody(req, MEDIUM_JSON_BODY_BYTES);
         const input = WikiPromoteSchema.parse(rawBody);

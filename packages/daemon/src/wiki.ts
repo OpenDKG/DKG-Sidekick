@@ -109,15 +109,50 @@ function originOf(url: string): string | null {
   }
 }
 
+function mapSidekickModeToWorkspaceType(mode: WorkspaceItem['mode']): string {
+  switch (mode) {
+    case 'plan':
+    case 'reminder':
+      return 'task';
+    case 'handoff':
+      return 'handoff';
+    case 'message':
+      return 'message';
+    case 'sticky':
+    case 'note':
+    default:
+      return 'note';
+  }
+}
+
 function formatItemBodyForWiki(item: WorkspaceItem): string {
   const parts: string[] = [];
+  const metaLines: string[] = [];
+  if (item.mode === 'handoff') {
+    if (item.recipientHandle) metaLines.push(`- **Target:** ${item.recipientHandle}`);
+    if (item.senderHandle) metaLines.push(`- **From:** ${item.senderHandle}`);
+    if (item.status) metaLines.push(`- **Status:** ${item.status}`);
+  } else if (item.mode === 'reminder') {
+    if (item.dueAt) metaLines.push(`- **Due:** ${item.dueAt}`);
+    if (item.status) metaLines.push(`- **Status:** ${item.status}`);
+  } else if (item.mode === 'message') {
+    if (item.senderHandle || item.recipientHandle) {
+      metaLines.push(`- **Conversation:** ${item.senderHandle ?? 'local'} → ${item.recipientHandle ?? 'self'}`);
+    }
+  }
+  if (metaLines.length > 0) {
+    parts.push(metaLines.join('\n'));
+  }
   if (item.body.trim()) {
     parts.push(item.body.trim());
   }
   if (item.checklist && item.checklist.length > 0) {
-    const checklistLines = item.checklist.map(
-      (step) => `- [${step.done ? 'x' : ' '}] ${step.text}`,
-    );
+    const checklistLines = item.checklist.map((step) => {
+      const noteLine = step.workNote?.trim()
+        ? `\n  > ${step.workNote.trim().replace(/\r?\n/g, '\n  > ')}`
+        : '';
+      return `- [${step.done ? 'x' : ' '}] ${step.text}${noteLine}`;
+    });
     parts.push(checklistLines.join('\n'));
   }
   if (parts.length === 0) {
@@ -400,14 +435,18 @@ export class DkgWikiBridge {
         workspaceId,
         projectId,
         moduleId: opts.moduleId ?? null,
-        type: item.mode === 'plan' ? 'task' : 'note',
+        type: mapSidekickModeToWorkspaceType(item.mode),
         key: `dkg-mini/${item.id}`,
         title: item.title,
         body: formatItemBodyForWiki(item),
         status: opts.status ?? 'local_draft',
         meta: {
           sourceType: 'dkg-mini',
+          sourceMode: item.mode,
           sourceItemId: item.id,
+          ...(item.recipientHandle ? { targetHandle: item.recipientHandle } : {}),
+          ...(item.senderHandle ? { senderHandle: item.senderHandle } : {}),
+          ...(item.dueAt ? { dueAt: item.dueAt } : {}),
         },
       };
 
@@ -468,6 +507,238 @@ export class DkgWikiBridge {
         ok: false,
         wikiUrl,
         error: 'DKG-Wiki request failed or returned an unexpected response',
+      };
+    }
+  }
+
+  /**
+   * Batch-sync Sidekick activity (notes, stickies, plans, handoffs, reminders, messages)
+   * into DKG-Workspace using idempotent upsert (POST new, PATCH changed with If-Match).
+   */
+  public async syncItemsToWiki(
+    items: WorkspaceItem[],
+    opts: { modes?: string[] } = {},
+  ): Promise<{
+    ok: boolean;
+    wikiUrl: string;
+    needsToken?: boolean;
+    created: number;
+    updated: number;
+    skipped: number;
+    total: number;
+    message: string;
+    error?: string;
+  }> {
+    const wikiUrl = this.getConfiguredUrl();
+    const allowedModes = new Set(
+      opts.modes && opts.modes.length > 0
+        ? opts.modes
+        : ['note', 'sticky', 'plan', 'handoff', 'reminder', 'message'],
+    );
+    const selected = items.filter((it) => allowedModes.has(it.mode));
+    if (selected.length === 0) {
+      return {
+        ok: true,
+        wikiUrl,
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        total: 0,
+        message: 'No items in the selected categories to sync.',
+      };
+    }
+
+    try {
+      const wsRes = await this.fetchFn(`${wikiUrl}/api/v1/workspaces`, {
+        method: 'GET',
+        headers: this.buildHeaders(false),
+      });
+      if (wsRes.status === 401 || wsRes.status === 403) {
+        return {
+          ok: false,
+          wikiUrl,
+          needsToken: true,
+          created: 0,
+          updated: 0,
+          skipped: 0,
+          total: selected.length,
+          message: 'Workspace bearer token required.',
+          error: 'DKG-Workspace rejected sync (401/403); configure a valid Workspace bearer token.',
+        };
+      }
+      if (!wsRes.ok) {
+        return {
+          ok: false,
+          wikiUrl,
+          created: 0,
+          updated: 0,
+          skipped: 0,
+          total: selected.length,
+          message: `DKG-Workspace lookup failed (${wsRes.status}).`,
+          error: `DKG-Workspace workspace discovery failed (${wsRes.status})`,
+        };
+      }
+      const workspaceId = extractFirstId(await wsRes.json(), 'workspaces');
+      if (!workspaceId) {
+        return {
+          ok: false,
+          wikiUrl,
+          created: 0,
+          updated: 0,
+          skipped: 0,
+          total: selected.length,
+          message: 'No workspace found in DKG-Workspace.',
+          error: 'No workspace found in DKG-Workspace',
+        };
+      }
+
+      const projRes = await this.fetchFn(
+        `${wikiUrl}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/projects`,
+        { method: 'GET', headers: this.buildHeaders(false) },
+      );
+      if (!projRes.ok) {
+        return {
+          ok: false,
+          wikiUrl,
+          created: 0,
+          updated: 0,
+          skipped: 0,
+          total: selected.length,
+          message: `Project lookup failed (${projRes.status}).`,
+          error: `DKG-Workspace project discovery failed (${projRes.status})`,
+        };
+      }
+      const projectId = extractFirstId(await projRes.json(), 'projects');
+      if (!projectId) {
+        return {
+          ok: false,
+          wikiUrl,
+          created: 0,
+          updated: 0,
+          skipped: 0,
+          total: selected.length,
+          message: 'No project found in DKG-Workspace.',
+          error: 'No project found in DKG-Workspace',
+        };
+      }
+
+      // Fetch existing nodes once for duplicate-free upsert
+      const existingByKey = new Map<
+        string,
+        { id: string; version: number; title?: string; body?: string }
+      >();
+      const listRes = await this.fetchFn(
+        `${wikiUrl}/api/v1/nodes?workspaceId=${encodeURIComponent(workspaceId)}&limit=200`,
+        { method: 'GET', headers: this.buildHeaders(false) },
+      );
+      if (listRes.ok) {
+        const listPayload = (await listRes.json().catch(() => ({}))) as {
+          items?: Array<{ id?: string; key?: string; version?: number; title?: string; body?: string }>;
+        };
+        for (const node of listPayload.items ?? []) {
+          if (node.id && node.key && typeof node.version === 'number') {
+            existingByKey.set(node.key, {
+              id: node.id,
+              version: node.version,
+              title: node.title,
+              body: node.body,
+            });
+          }
+        }
+      }
+
+      let created = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      for (const item of selected) {
+        const key = `dkg-mini/${item.id}`;
+        const formattedBody = formatItemBodyForWiki(item);
+        const existing = existingByKey.get(key);
+        const meta = {
+          sourceType: 'dkg-mini',
+          sourceMode: item.mode,
+          sourceItemId: item.id,
+          ...(item.recipientHandle ? { targetHandle: item.recipientHandle } : {}),
+          ...(item.senderHandle ? { senderHandle: item.senderHandle } : {}),
+          ...(item.dueAt ? { dueAt: item.dueAt } : {}),
+        };
+
+        if (existing) {
+          if (existing.title === item.title && existing.body === formattedBody) {
+            skipped += 1;
+            continue;
+          }
+          const patchRes = await this.fetchFn(
+            `${wikiUrl}/api/v1/nodes/${encodeURIComponent(existing.id)}`,
+            {
+              method: 'PATCH',
+              headers: {
+                ...this.buildHeaders(true),
+                'If-Match': `"${existing.version}"`,
+              },
+              body: JSON.stringify({
+                title: item.title,
+                body: formattedBody,
+                meta,
+              }),
+            },
+          );
+          if (patchRes.ok) {
+            updated += 1;
+          } else {
+            skipped += 1;
+          }
+        } else {
+          const createRes = await this.fetchFn(`${wikiUrl}/api/v1/nodes`, {
+            method: 'POST',
+            headers: this.buildHeaders(true),
+            body: JSON.stringify({
+              workspaceId,
+              projectId,
+              moduleId: null,
+              type: mapSidekickModeToWorkspaceType(item.mode),
+              key,
+              title: item.title,
+              body: formattedBody,
+              status: 'local_draft',
+              meta,
+            }),
+          });
+          if (createRes.ok) {
+            created += 1;
+          } else {
+            skipped += 1;
+          }
+        }
+      }
+
+      const summaryParts: string[] = [];
+      if (created > 0) summaryParts.push(`${created} new`);
+      if (updated > 0) summaryParts.push(`${updated} updated`);
+      if (skipped > 0 && created === 0 && updated === 0) summaryParts.push(`${skipped} already up to date`);
+      const detail = summaryParts.length > 0 ? summaryParts.join(', ') : 'nothing changed';
+
+      return {
+        ok: true,
+        wikiUrl,
+        created,
+        updated,
+        skipped,
+        total: selected.length,
+        message: `Synced to DKG-Workspace: ${detail}.`,
+      };
+    } catch (err) {
+      console.error('[dkg-mini/daemon] DKG-Workspace batch sync failed:', err);
+      return {
+        ok: false,
+        wikiUrl,
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        total: selected.length,
+        message: 'Could not reach DKG-Workspace for sync.',
+        error: 'DKG-Workspace sync request failed',
       };
     }
   }

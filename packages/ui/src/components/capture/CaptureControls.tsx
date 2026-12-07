@@ -510,6 +510,13 @@ function DkgWikiPopover({
   const [wikiTokenInput, setWikiTokenInput] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
+  const [syncCategories, setSyncCategories] = useState<Record<string, boolean>>({
+    notes: true,
+    plans: true,
+    handoffs: true,
+    reminders: true,
+    messages: true,
+  });
   const [liveStatus, setLiveStatus] = useState<DkgWikiStatus | null>(wikiStatus ?? null);
 
   useEffect(() => {
@@ -602,18 +609,25 @@ function DkgWikiPopover({
     }
   };
 
-  const handlePromote = async () => {
-    if (!onPromoteToWiki || promoting) return;
+  const handleSyncToWorkspace = async () => {
+    if (promoting || !daemonOnline) return;
+    const modes: string[] = [];
+    if (syncCategories.notes) modes.push('note', 'sticky');
+    if (syncCategories.plans) modes.push('plan');
+    if (syncCategories.handoffs) modes.push('handoff');
+    if (syncCategories.reminders) modes.push('reminder');
+    if (syncCategories.messages) modes.push('message');
+    if (modes.length === 0) {
+      setPromoteFeedback({ ok: false, text: 'Select at least one category to sync.' });
+      return;
+    }
     setPromoting(true);
     setPromoteFeedback(null);
     try {
-      const res = await onPromoteToWiki();
-      if (!res) {
-        setPromoteFeedback({ ok: false, text: 'Create a note or plan first to send to Workspace.' });
-        return;
-      }
+      const res = await daemonApi.syncToWiki(modes);
       if (res.ok) {
-        setPromoteFeedback({ ok: true, text: 'Sent latest note/plan to DKG-Workspace.' });
+        playSuccessChime();
+        setPromoteFeedback({ ok: true, text: res.message });
       } else if (res.needsToken) {
         setConfigOpen(true);
         setPromoteFeedback({
@@ -621,12 +635,12 @@ function DkgWikiPopover({
           text: res.error || 'Bearer token required — add token below.',
         });
       } else {
-        setPromoteFeedback({ ok: false, text: res.error || 'Could not reach DKG-Workspace.' });
+        setPromoteFeedback({ ok: false, text: res.error || res.message || 'Sync failed.' });
       }
     } catch (err) {
       setPromoteFeedback({
         ok: false,
-        text: err instanceof Error ? err.message : 'Failed to send to DKG-Workspace.',
+        text: err instanceof Error ? err.message : 'Failed to sync to DKG-Workspace.',
       });
     } finally {
       setPromoting(false);
@@ -867,20 +881,63 @@ function DkgWikiPopover({
               </span>
             </button>
 
-            <button
-              type="button"
-              disabled={!daemonOnline || promoting || isInstalling}
-              onClick={() => void handlePromote()}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.06] py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/[0.12] disabled:cursor-not-allowed disabled:opacity-45"
-              style={
-                reachable
-                  ? { borderColor: `${accentHex}45`, background: softTintRgba, color: '#f8fafc' }
-                  : undefined
-              }
-            >
-              <Send size={11} style={{ color: accentHex }} />
-              <span>{promoting ? 'Sending…' : 'Send Latest Note/Plan to Workspace'}</span>
-            </button>
+            {installed && (
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-2">
+                <div className="mb-1.5 flex flex-wrap gap-1">
+                  {(
+                    [
+                      ['notes', 'Notes'],
+                      ['plans', 'Plans'],
+                      ['handoffs', 'Handoffs'],
+                      ['reminders', 'Reminders'],
+                      ['messages', 'Messages'],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const active = syncCategories[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          playClickTick();
+                          setSyncCategories((prev) => ({ ...prev, [key]: !prev[key] }));
+                        }}
+                        className="cursor-pointer rounded-md px-1.5 py-0.5 text-[9px] font-semibold transition"
+                        style={
+                          active
+                            ? {
+                                background: softTintRgba,
+                                color: accentHex,
+                                border: `1px solid ${accentHex}44`,
+                              }
+                            : {
+                                background: 'rgba(255,255,255,0.04)',
+                                color: '#64748b',
+                                border: '1px solid rgba(255,255,255,0.07)',
+                              }
+                        }
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  disabled={!daemonOnline || promoting || isInstalling}
+                  onClick={() => void handleSyncToWorkspace()}
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.06] py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/[0.12] disabled:cursor-not-allowed disabled:opacity-45"
+                  style={
+                    reachable
+                      ? { borderColor: `${accentHex}45`, background: softTintRgba, color: '#f8fafc' }
+                      : undefined
+                  }
+                >
+                  <Send size={11} style={{ color: accentHex }} />
+                  <span>{promoting ? 'Syncing…' : 'Sync Activity to DKG-Workspace'}</span>
+                </button>
+              </div>
+            )}
 
             {effectiveStatus?.hasToken && (
               <button

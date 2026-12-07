@@ -1147,6 +1147,22 @@ export const daemonApi = {
       body: JSON.stringify(payload),
     }),
 
+  syncToWiki: (modes?: string[]) =>
+    apiFetch<{
+      ok: boolean;
+      wikiUrl: string;
+      needsToken?: boolean;
+      created: number;
+      updated: number;
+      skipped: number;
+      total: number;
+      message: string;
+      error?: string;
+    }>('/api/wiki/sync', {
+      method: 'POST',
+      body: JSON.stringify({ modes }),
+    }),
+
   getGroups: () =>
     apiFetch<{ groups: ChatGroup[] }>('/api/groups').then((r) => r.groups),
 
