@@ -1675,6 +1675,9 @@ export function App() {
     setMuted((prev) => {
       const next = !prev;
       setSoundMuted(next);
+      if (!next) {
+        playOpenChime();
+      }
       return next;
     });
   };
