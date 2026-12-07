@@ -203,7 +203,7 @@ export class DkgWikiBridge {
 
   /** Returns the decrypted workspace bearer token for user copy/handoff (loopback-authenticated only). */
   public getAccessToken(): string | null {
-    return this.getTokenForCurrentUrl();
+    return this.resolveToken() ?? null;
   }
 
   public async getStatus(): Promise<DkgWikiStatus> {
