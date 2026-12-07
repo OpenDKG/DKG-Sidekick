@@ -30,7 +30,7 @@ import {
   type WorkspaceMode,
 } from '@dkg-mini/shared';
 import type { WikiPromoteResponse } from '../../lib/api';
-import { openExternalUrl } from '../../lib/tauri';
+import { isTauriRuntime, openExternalUrl, pickTauriFolder } from '../../lib/tauri';
 import { daemonApi } from '../../lib/api';
 import { isLightSurfaceTheme, SPRING_COZY } from '../../lib/theme';
 import { UiThemeContext, useResolvedModeTheme } from '../../lib/customizationContext';
@@ -627,13 +627,27 @@ function DkgWikiPopover({
     }
   };
 
+  const handlePickWikiFolder = async (): Promise<string | null> => {
+    const picked = await pickTauriFolder('Choose DKG-Wiki Folder');
+    if (picked) {
+      setWikiInstallDirInput(picked);
+      setPromoteFeedback(null);
+    }
+    return picked;
+  };
+
   const handleInstallWiki = async () => {
     if (wikiActionBusy || !daemonOnline) return;
-    const chosenDir = wikiInstallDirInput.trim();
+    let chosenDir = wikiInstallDirInput.trim();
+    if (!chosenDir && isTauriRuntime()) {
+      const picked = await handlePickWikiFolder();
+      if (!picked) return;
+      chosenDir = picked.trim();
+    }
     if (!chosenDir) {
       setPromoteFeedback({
         ok: false,
-        text: 'Enter an install folder first (e.g. D:\\Apps\\DKG-Wiki or ~/DKG-Wiki).',
+        text: 'Choose an install folder first.',
       });
       return;
     }
@@ -712,14 +726,27 @@ function DkgWikiPopover({
               <p className="text-[10px] leading-relaxed text-slate-300">
                 Choose where to install local DKG-Wiki (or link an existing folder):
               </p>
-              <input
-                type="text"
-                value={wikiInstallDirInput}
-                onChange={(e) => setWikiInstallDirInput(e.target.value)}
-                placeholder="e.g. D:\Apps\DKG-Wiki"
-                aria-label="DKG-Wiki install folder"
-                className="font-mono-axiom w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-2.5 py-1 text-[10px] text-[var(--text-primary)] focus:outline-none"
-              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={wikiInstallDirInput}
+                  onChange={(e) => setWikiInstallDirInput(e.target.value)}
+                  placeholder="Click Browse… to choose folder"
+                  aria-label="DKG-Wiki install folder"
+                  className="font-mono-axiom min-w-0 flex-1 rounded-xl border border-white/10 bg-[var(--surface-input)] px-2.5 py-1 text-[10px] text-[var(--text-primary)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={wikiActionBusy !== null}
+                  onClick={() => void handlePickWikiFolder()}
+                  title="Choose folder"
+                  aria-label="Browse for DKG-Wiki folder"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.08] px-2 py-1 text-[10px] font-semibold text-white transition hover:bg-white/[0.15] disabled:opacity-45"
+                >
+                  <FolderOpen size={11} />
+                  <span>Browse…</span>
+                </button>
+              </div>
               <button
                 type="button"
                 disabled={!daemonOnline || wikiActionBusy !== null}
@@ -730,7 +757,9 @@ function DkgWikiPopover({
                 <span>
                   {wikiActionBusy === 'install'
                     ? 'Installing DKG-Wiki…'
-                    : 'Install & Connect DKG-Wiki'}
+                    : wikiInstallDirInput.trim()
+                      ? 'Install & Connect DKG-Wiki'
+                      : 'Choose Folder & Install DKG-Wiki'}
                 </span>
               </button>
             </div>

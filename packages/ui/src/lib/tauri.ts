@@ -501,3 +501,15 @@ export async function listenTauriGlobalShortcutChanged(
     return () => {};
   }
 }
+
+/** Opens the native OS folder picker (Windows / macOS / Linux) via Tauri dialog plugin. */
+export async function pickTauriFolder(title = 'Select Folder'): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<string | null>('pick_folder', { title });
+  } catch (err) {
+    console.warn('[tauri] pick_folder failed:', err);
+    return null;
+  }
+}

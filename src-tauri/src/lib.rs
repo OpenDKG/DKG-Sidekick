@@ -17,6 +17,7 @@ use tauri::{
     Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_notification::NotificationExt;
 
@@ -1705,6 +1706,26 @@ fn snap_worker(app: tauri::AppHandle, rx: std::sync::mpsc::Receiver<()>) {
     }
 }
 
+#[tauri::command]
+async fn pick_folder(
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
+    let dialog_title = title.unwrap_or_else(|| "Select Folder".to_string());
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title(&dialog_title)
+        .pick_folder(move |folder_path| {
+            let resolved = folder_path
+                .and_then(|p| p.into_path().ok())
+                .map(|p| p.to_string_lossy().to_string());
+            let _ = tx.send(resolved);
+        });
+    rx.await
+        .map_err(|_| "Folder picker closed unexpectedly".to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1720,6 +1741,7 @@ pub fn run() {
         .manage(shortcut::State::default())
         .manage(window_sync::ModeSeq::default())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -1754,6 +1776,7 @@ pub fn run() {
             write_clipboard_text,
             capture_screen,
             open_captures_folder,
+            pick_folder,
             notify_user,
             get_autostart_enabled,
             set_autostart_enabled,
