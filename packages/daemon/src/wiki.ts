@@ -20,6 +20,7 @@ const SETTING_WIKI_INSTALL_DIR = 'dkgWikiInstallDir';
 export interface DkgWikiStatus {
   url: string;
   reachable: boolean;
+  installed?: boolean;
   repoUrl: string;
   hasToken: boolean;
   lastError?: string;
@@ -200,18 +201,32 @@ export class DkgWikiBridge {
     return headers;
   }
 
+  /** Returns the decrypted workspace bearer token for user copy/handoff (loopback-authenticated only). */
+  public getAccessToken(): string | null {
+    return this.getTokenForCurrentUrl();
+  }
+
   public async getStatus(): Promise<DkgWikiStatus> {
     const url = this.getConfiguredUrl();
     const hasToken = this.hasToken();
-    const installDir = this.store.getSetting(SETTING_WIKI_INSTALL_DIR)?.trim() || undefined;
+    const foundInstall = this.findLocalWikiInstall();
+    const installed = Boolean(foundInstall);
+    const installDir =
+      this.store.getSetting(SETTING_WIKI_INSTALL_DIR)?.trim() || foundInstall?.cwd || undefined;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 580);
+    const timer = setTimeout(() => controller.abort(), 700);
 
     try {
-      const res = await this.fetchFn(`${url}/healthz`, {
+      let res = await this.fetchFn(`${url}/healthz`, {
         method: 'GET',
         signal: controller.signal,
       });
+      if (!res.ok) {
+        res = await this.fetchFn(`${url}/api/health`, {
+          method: 'GET',
+          signal: controller.signal,
+        }).catch(() => res);
+      }
       if (res.ok) {
         if (this.installProgress?.active) {
           this.installProgress = {
@@ -225,6 +240,7 @@ export class DkgWikiBridge {
         return {
           url,
           reachable: true,
+          installed: true,
           repoUrl: DKG_WIKI_REPO_URL,
           hasToken,
           ...(installDir ? { installDir } : {}),
@@ -234,9 +250,10 @@ export class DkgWikiBridge {
       return {
         url,
         reachable: false,
+        installed,
         repoUrl: DKG_WIKI_REPO_URL,
         hasToken,
-        lastError: `DKG-Workspace healthz returned HTTP ${res.status}`,
+        lastError: `DKG-Workspace health check returned HTTP ${res.status}`,
         ...(installDir ? { installDir } : {}),
         ...(this.installProgress ? { installProgress: this.installProgress } : {}),
       };
@@ -246,6 +263,7 @@ export class DkgWikiBridge {
       return {
         url,
         reachable: false,
+        installed,
         repoUrl: DKG_WIKI_REPO_URL,
         hasToken,
         lastError:
@@ -695,7 +713,15 @@ export class DkgWikiBridge {
           : fs.existsSync(legacyDb)
             ? legacyDb
             : rootDb;
-        if (process.platform === 'win32') {
+        const tsxCli = path.join(found.cwd, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+        if (fs.existsSync(tsxCli)) {
+          // Run directly with bundled Node + tsx (fast boot, zero cmd/pnpm wrapper overhead, cross-platform)
+          spawn(
+            process.execPath,
+            [tsxCli, 'apps/cli/src/main.ts', 'serve', '--database', dbPath, '--port', port],
+            { cwd: found.cwd, env: lightEnv, detached: true, stdio: 'ignore', windowsHide: true },
+          ).unref();
+        } else if (process.platform === 'win32') {
           spawn(
             'cmd.exe',
             ['/d', '/s', '/c', `pnpm exec tsx apps/cli/src/main.ts serve --database "${dbPath}" --port ${port}`],
@@ -719,11 +745,11 @@ export class DkgWikiBridge {
       };
     }
 
-    for (let i = 0; i < 16; i += 1) {
+    for (let i = 0; i < 24; i += 1) {
       await new Promise((r) => setTimeout(r, 500));
       const check = await this.getStatus();
       if (check.reachable) {
-        return { ok: true, launched: true, installed: true, url, message: 'DKG-Wiki started and connected.' };
+        return { ok: true, launched: true, installed: true, url, message: 'DKG-Workspace started and connected.' };
       }
     }
 

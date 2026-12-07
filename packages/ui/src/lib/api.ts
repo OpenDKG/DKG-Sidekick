@@ -1114,6 +1114,7 @@ export const daemonApi = {
     }),
 
   getWikiStatus: () => apiFetch<DkgWikiStatus>('/api/wiki/status'),
+  getWikiToken: () => apiFetch<{ token: string | null }>('/api/wiki/token'),
   launchWiki: () =>
     apiFetch<{ ok: boolean; launched: boolean; installed: boolean; url: string; message: string }>(
       '/api/wiki/launch',

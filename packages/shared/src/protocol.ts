@@ -610,6 +610,7 @@ export type DkgWikiInstallProgress = z.infer<typeof DkgWikiInstallProgressSchema
 export const DkgWikiStatusSchema = z.object({
   url: z.string(),
   reachable: z.boolean(),
+  installed: z.boolean().optional(),
   repoUrl: z.string(),
   hasToken: z.boolean(),
   lastError: z.string().optional(),

@@ -509,6 +509,7 @@ function DkgWikiPopover({
   const [wikiUrlInput, setWikiUrlInput] = useState(wikiStatus?.url ?? 'http://127.0.0.1:3929');
   const [wikiTokenInput, setWikiTokenInput] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
   const [liveStatus, setLiveStatus] = useState<DkgWikiStatus | null>(wikiStatus ?? null);
 
   useEffect(() => {
@@ -581,8 +582,25 @@ function DkgWikiPopover({
   const effectiveStatus = liveStatus ?? wikiStatus;
   const wikiUrl = effectiveStatus?.url ?? 'http://127.0.0.1:3929';
   const reachable = Boolean(effectiveStatus?.reachable);
+  const installed = Boolean(effectiveStatus?.installed) || reachable;
   const installProgress = effectiveStatus?.installProgress;
   const isInstalling = Boolean(installProgress?.active) || wikiActionBusy === 'install';
+
+  const handleCopyWorkspaceToken = async () => {
+    try {
+      const { token } = await daemonApi.getWikiToken();
+      if (!token) {
+        setPromoteFeedback({ ok: false, text: 'No saved Workspace token yet.' });
+        return;
+      }
+      await navigator.clipboard.writeText(token);
+      setCopiedToken(true);
+      setPromoteFeedback({ ok: true, text: 'Workspace access token copied — paste it into DKG-Workspace.' });
+      window.setTimeout(() => setCopiedToken(false), 2000);
+    } catch {
+      setPromoteFeedback({ ok: false, text: 'Could not copy Workspace token.' });
+    }
+  };
 
   const handlePromote = async () => {
     if (!onPromoteToWiki || promoting) return;
@@ -749,7 +767,13 @@ function DkgWikiPopover({
                 )}
               />
               <span className="truncate text-[11px] font-semibold text-white">
-                {reachable ? 'Running' : isInstalling ? 'Installing…' : 'Not Running'}
+                {reachable
+                  ? 'Installed & Running'
+                  : isInstalling
+                    ? 'Installing…'
+                    : installed
+                      ? 'Installed'
+                      : 'Not Installed'}
               </span>
             </div>
             <span className="font-mono-axiom truncate text-[10px] text-slate-400">
@@ -757,7 +781,7 @@ function DkgWikiPopover({
             </span>
           </div>
 
-          {!reachable && (
+          {(!installed || isInstalling) && (
             <div className="mt-2 space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5">
               {isInstalling && installProgress ? (
                 <div className="space-y-1.5">
@@ -806,14 +830,6 @@ function DkgWikiPopover({
                     <FolderOpen size={12} />
                     <span>Choose Folder &amp; Install DKG-Workspace</span>
                   </button>
-                  {effectiveStatus?.installDir && (
-                    <p
-                      className="font-mono-axiom truncate text-[9px] text-slate-400"
-                      title={effectiveStatus.installDir}
-                    >
-                      Folder: {effectiveStatus.installDir}
-                    </p>
-                  )}
                 </>
               )}
               {installProgress?.error && !isInstalling && (
@@ -822,6 +838,15 @@ function DkgWikiPopover({
                 </p>
               )}
             </div>
+          )}
+
+          {installed && !isInstalling && effectiveStatus?.installDir && (
+            <p
+              className="font-mono-axiom mt-1.5 truncate px-0.5 text-[9px] text-slate-400"
+              title={effectiveStatus.installDir}
+            >
+              {effectiveStatus.installDir}
+            </p>
           )}
 
           <div className="mt-2 space-y-1.5">
@@ -836,7 +861,9 @@ function DkgWikiPopover({
               <span>
                 {wikiActionBusy === 'launch'
                   ? 'Starting DKG-Workspace…'
-                  : 'Open DKG-Workspace (Auto-Start)'}
+                  : reachable
+                    ? 'Open DKG-Workspace'
+                    : 'Start & Open DKG-Workspace'}
               </span>
             </button>
 
@@ -854,6 +881,18 @@ function DkgWikiPopover({
               <Send size={11} style={{ color: accentHex }} />
               <span>{promoting ? 'Sending…' : 'Send Latest Note/Plan to Workspace'}</span>
             </button>
+
+            {effectiveStatus?.hasToken && (
+              <button
+                type="button"
+                disabled={!daemonOnline}
+                onClick={() => void handleCopyWorkspaceToken()}
+                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] py-1 text-[10px] font-semibold text-slate-300 transition hover:bg-white/[0.1] hover:text-white disabled:opacity-45"
+              >
+                {copiedToken ? <Check size={11} className="text-emerald-400" /> : <FolderOpen size={10} />}
+                <span>{copiedToken ? 'Access Token Copied!' : 'Copy Workspace Access Token'}</span>
+              </button>
+            )}
           </div>
 
           {promoteFeedback && (

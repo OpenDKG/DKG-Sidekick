@@ -3729,6 +3729,12 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         return;
       }
 
+      if (method === 'GET' && pathname === '/api/wiki/token') {
+        const token = wikiBridge.getAccessToken();
+        sendJson(res, 200, { token });
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/wiki/launch') {
         const result = await wikiBridge.launchLocalWiki();
         sendJson(res, 200, result);
