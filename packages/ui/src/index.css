@@ -738,11 +738,17 @@ textarea:not(.bg-transparent) {
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
-input:focus-visible,
-textarea:focus-visible {
+input:not([type='checkbox']):not([type='radio']):not(.bg-transparent):focus-visible,
+textarea:not(.bg-transparent):focus-visible {
   outline: none !important;
   border-color: var(--border-strong);
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.07);
+}
+
+input.bg-transparent:focus-visible,
+textarea.bg-transparent:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 @media (pointer: coarse) {

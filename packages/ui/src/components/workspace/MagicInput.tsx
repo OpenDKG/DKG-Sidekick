@@ -1008,12 +1008,7 @@ export function MagicInput({
       </div>
 
       {/* Textarea */}
-      <div className="flex items-start gap-2 px-1">
-        <Sparkles
-          size={14}
-          className="mt-1 shrink-0 transition-colors"
-          style={{ color: focused || text || voiceActive ? modeTheme.accentHex : '#64748b' }}
-        />
+      <div className="flex items-start px-1">
         <textarea
           ref={composerTextareaRef}
           data-composer="true"
