@@ -129,15 +129,15 @@ function formatItemBodyForWiki(item: WorkspaceItem): string {
   const parts: string[] = [];
   const metaLines: string[] = [];
   if (item.mode === 'handoff') {
-    if (item.targetHandle) metaLines.push(`- **Target:** ${item.targetHandle}`);
+    if ((item.handoff?.targetHandle ?? item.recipient?.handle)) metaLines.push(`- **Target:** ${(item.handoff?.targetHandle ?? item.recipient?.handle)}`);
     if (item.senderHandle) metaLines.push(`- **From:** ${item.senderHandle}`);
     if (item.status) metaLines.push(`- **Status:** ${item.status}`);
   } else if (item.mode === 'reminder') {
     if (item.dueAt) metaLines.push(`- **Due:** ${item.dueAt}`);
     if (item.status) metaLines.push(`- **Status:** ${item.status}`);
   } else if (item.mode === 'message') {
-    if (item.senderHandle || item.targetHandle) {
-      metaLines.push(`- **Conversation:** ${item.senderHandle ?? 'local'} → ${item.targetHandle ?? 'self'}`);
+    if (item.senderHandle || (item.handoff?.targetHandle ?? item.recipient?.handle)) {
+      metaLines.push(`- **Conversation:** ${item.senderHandle ?? 'local'} → ${(item.handoff?.targetHandle ?? item.recipient?.handle) ?? 'self'}`);
     }
   }
   if (metaLines.length > 0) {
@@ -444,7 +444,7 @@ export class DkgWikiBridge {
           sourceType: 'dkg-mini',
           sourceMode: item.mode,
           sourceItemId: item.id,
-          ...(item.targetHandle ? { targetHandle: item.targetHandle } : {}),
+          ...((item.handoff?.targetHandle ?? item.recipient?.handle) ? { targetHandle: (item.handoff?.targetHandle ?? item.recipient?.handle) } : {}),
           ...(item.senderHandle ? { senderHandle: item.senderHandle } : {}),
           ...(item.dueAt ? { dueAt: item.dueAt } : {}),
         },
@@ -659,7 +659,7 @@ export class DkgWikiBridge {
           sourceType: 'dkg-mini',
           sourceMode: item.mode,
           sourceItemId: item.id,
-          ...(item.targetHandle ? { targetHandle: item.targetHandle } : {}),
+          ...((item.handoff?.targetHandle ?? item.recipient?.handle) ? { targetHandle: (item.handoff?.targetHandle ?? item.recipient?.handle) } : {}),
           ...(item.senderHandle ? { senderHandle: item.senderHandle } : {}),
           ...(item.dueAt ? { dueAt: item.dueAt } : {}),
         };
