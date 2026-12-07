@@ -129,15 +129,15 @@ function formatItemBodyForWiki(item: WorkspaceItem): string {
   const parts: string[] = [];
   const metaLines: string[] = [];
   if (item.mode === 'handoff') {
-    if (item.recipientHandle) metaLines.push(`- **Target:** ${item.recipientHandle}`);
+    if (item.targetHandle) metaLines.push(`- **Target:** ${item.targetHandle}`);
     if (item.senderHandle) metaLines.push(`- **From:** ${item.senderHandle}`);
     if (item.status) metaLines.push(`- **Status:** ${item.status}`);
   } else if (item.mode === 'reminder') {
     if (item.dueAt) metaLines.push(`- **Due:** ${item.dueAt}`);
     if (item.status) metaLines.push(`- **Status:** ${item.status}`);
   } else if (item.mode === 'message') {
-    if (item.senderHandle || item.recipientHandle) {
-      metaLines.push(`- **Conversation:** ${item.senderHandle ?? 'local'} → ${item.recipientHandle ?? 'self'}`);
+    if (item.senderHandle || item.targetHandle) {
+      metaLines.push(`- **Conversation:** ${item.senderHandle ?? 'local'} → ${item.targetHandle ?? 'self'}`);
     }
   }
   if (metaLines.length > 0) {
@@ -444,7 +444,7 @@ export class DkgWikiBridge {
           sourceType: 'dkg-mini',
           sourceMode: item.mode,
           sourceItemId: item.id,
-          ...(item.recipientHandle ? { targetHandle: item.recipientHandle } : {}),
+          ...(item.targetHandle ? { targetHandle: item.targetHandle } : {}),
           ...(item.senderHandle ? { senderHandle: item.senderHandle } : {}),
           ...(item.dueAt ? { dueAt: item.dueAt } : {}),
         },
@@ -659,7 +659,7 @@ export class DkgWikiBridge {
           sourceType: 'dkg-mini',
           sourceMode: item.mode,
           sourceItemId: item.id,
-          ...(item.recipientHandle ? { targetHandle: item.recipientHandle } : {}),
+          ...(item.targetHandle ? { targetHandle: item.targetHandle } : {}),
           ...(item.senderHandle ? { senderHandle: item.senderHandle } : {}),
           ...(item.dueAt ? { dueAt: item.dueAt } : {}),
         };
