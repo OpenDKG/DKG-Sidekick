@@ -411,18 +411,31 @@ export class DkgWikiBridge {
         },
       };
 
-      const createRes = await this.fetchFn(`${wikiUrl}/api/v1/nodes`, {
+      let createRes = await this.fetchFn(`${wikiUrl}/api/v1/nodes`, {
         method: 'POST',
         headers: this.buildHeaders(true),
         body: JSON.stringify(nodePayload),
       });
+
+      // If this item was already promoted earlier (409 Conflict on key), create a fresh timestamped revision.
+      if (createRes.status === 409) {
+        const revPayload = {
+          ...nodePayload,
+          key: `dkg-mini/${item.id}-${Date.now().toString(36).slice(-4)}`,
+        };
+        createRes = await this.fetchFn(`${wikiUrl}/api/v1/nodes`, {
+          method: 'POST',
+          headers: this.buildHeaders(true),
+          body: JSON.stringify(revPayload),
+        });
+      }
 
       if (createRes.status === 401 || createRes.status === 403) {
         return {
           ok: false,
           needsToken: true,
           wikiUrl,
-          error: 'DKG-Wiki rejected node creation (401/403); configure a valid Wiki bearer token.',
+          error: 'DKG-Workspace rejected save (401/403); configure a valid Workspace bearer token.',
         };
       }
 
@@ -431,7 +444,7 @@ export class DkgWikiBridge {
         return {
           ok: false,
           wikiUrl,
-          error: `DKG-Wiki node creation failed (${createRes.status})`,
+          error: `DKG-Workspace save failed (${createRes.status})`,
         };
       }
 
