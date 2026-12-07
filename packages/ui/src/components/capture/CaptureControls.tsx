@@ -3,7 +3,6 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  BookOpen,
   Calculator,
   Camera,
   Check,
@@ -508,15 +507,46 @@ function DkgWikiPopover({
   } | null>(null);
   const [configOpen, setConfigOpen] = useState(false);
   const [wikiUrlInput, setWikiUrlInput] = useState(wikiStatus?.url ?? 'http://127.0.0.1:3929');
-  const [wikiInstallDirInput, setWikiInstallDirInput] = useState('');
   const [wikiTokenInput, setWikiTokenInput] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<DkgWikiStatus | null>(wikiStatus ?? null);
 
   useEffect(() => {
-    if (wikiStatus?.url) {
-      setWikiUrlInput(wikiStatus.url);
+    if (wikiStatus) {
+      setLiveStatus((prev) => ({
+        ...wikiStatus,
+        installProgress: wikiStatus.installProgress ?? prev?.installProgress,
+        installDir: wikiStatus.installDir ?? prev?.installDir,
+      }));
     }
-  }, [wikiStatus?.url]);
+  }, [wikiStatus]);
+
+  useEffect(() => {
+    if (!open || !daemonOnline) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const fresh = await daemonApi.getWikiStatus();
+        if (!cancelled) setLiveStatus(fresh);
+      } catch {
+        // ignore transient poll errors
+      }
+    };
+    void poll();
+    const id = window.setInterval(() => {
+      void poll();
+    }, 750);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [open, daemonOnline]);
+
+  useEffect(() => {
+    if (liveStatus?.url) {
+      setWikiUrlInput(liveStatus.url);
+    }
+  }, [liveStatus?.url]);
 
   useLayoutEffect(() => {
     if (!open || !anchorEl || typeof window === 'undefined') return;
@@ -548,8 +578,11 @@ function DkgWikiPopover({
 
   if (typeof document === 'undefined') return null;
 
-  const wikiUrl = wikiStatus?.url ?? 'http://127.0.0.1:3929';
-  const reachable = Boolean(wikiStatus?.reachable);
+  const effectiveStatus = liveStatus ?? wikiStatus;
+  const wikiUrl = effectiveStatus?.url ?? 'http://127.0.0.1:3929';
+  const reachable = Boolean(effectiveStatus?.reachable);
+  const installProgress = effectiveStatus?.installProgress;
+  const isInstalling = Boolean(installProgress?.active) || wikiActionBusy === 'install';
 
   const handlePromote = async () => {
     if (!onPromoteToWiki || promoting) return;
@@ -558,11 +591,11 @@ function DkgWikiPopover({
     try {
       const res = await onPromoteToWiki();
       if (!res) {
-        setPromoteFeedback({ ok: false, text: 'Create a note or plan first to send to Wiki.' });
+        setPromoteFeedback({ ok: false, text: 'Create a note or plan first to send to Workspace.' });
         return;
       }
       if (res.ok) {
-        setPromoteFeedback({ ok: true, text: 'Sent latest note/plan to DKG-Wiki.' });
+        setPromoteFeedback({ ok: true, text: 'Sent latest note/plan to DKG-Workspace.' });
       } else if (res.needsToken) {
         setConfigOpen(true);
         setPromoteFeedback({
@@ -570,12 +603,12 @@ function DkgWikiPopover({
           text: res.error || 'Bearer token required — add token below.',
         });
       } else {
-        setPromoteFeedback({ ok: false, text: res.error || 'Could not reach DKG-Wiki.' });
+        setPromoteFeedback({ ok: false, text: res.error || 'Could not reach DKG-Workspace.' });
       }
     } catch (err) {
       setPromoteFeedback({
         ok: false,
-        text: err instanceof Error ? err.message : 'Failed to send to DKG-Wiki.',
+        text: err instanceof Error ? err.message : 'Failed to send to DKG-Workspace.',
       });
     } finally {
       setPromoting(false);
@@ -592,7 +625,7 @@ function DkgWikiPopover({
         ...(clearToken ? { clearToken: true } : wikiTokenInput.trim() ? { token: wikiTokenInput.trim() } : {}),
       });
       setWikiTokenInput('');
-      setPromoteFeedback({ ok: true, text: 'DKG-Wiki settings saved.' });
+      setPromoteFeedback({ ok: true, text: 'DKG-Workspace settings saved.' });
     } catch (err) {
       setPromoteFeedback({
         ok: false,
@@ -604,7 +637,7 @@ function DkgWikiPopover({
   };
 
   const handleOpenWikiSmart = async () => {
-    if (wikiActionBusy) return;
+    if (wikiActionBusy || isInstalling) return;
     if (reachable || !daemonOnline) {
       void openExternalUrl(wikiUrl);
       return;
@@ -620,42 +653,45 @@ function DkgWikiPopover({
     } catch (err) {
       setPromoteFeedback({
         ok: false,
-        text: err instanceof Error ? err.message : 'Could not launch DKG-Wiki.',
+        text: err instanceof Error ? err.message : 'Could not launch DKG-Workspace.',
       });
     } finally {
       setWikiActionBusy(null);
     }
   };
 
-  const handlePickWikiFolder = async (): Promise<string | null> => {
-    const picked = await pickTauriFolder('Choose DKG-Wiki Folder');
-    if (picked) {
-      setWikiInstallDirInput(picked);
-      setPromoteFeedback(null);
-    }
-    return picked;
-  };
-
   const handleInstallWiki = async () => {
-    if (wikiActionBusy || !daemonOnline) return;
-    let chosenDir = wikiInstallDirInput.trim();
-    if (!chosenDir && isTauriRuntime()) {
-      const picked = await handlePickWikiFolder();
-      if (!picked) return;
-      chosenDir = picked.trim();
-    }
-    if (!chosenDir) {
-      setPromoteFeedback({
-        ok: false,
-        text: 'Choose an install folder first.',
-      });
-      return;
+    if (isInstalling || !daemonOnline) return;
+    let chosenDir: string | null = null;
+    if (isTauriRuntime()) {
+      chosenDir = await pickTauriFolder('Choose DKG-Workspace Install Folder');
+      if (!chosenDir) return;
+    } else {
+      chosenDir = window.prompt('Choose DKG-Workspace install folder (e.g. D:\\ or ~/DKG-Workspace):', '');
+      if (!chosenDir?.trim()) return;
     }
     setWikiActionBusy('install');
     setPromoteFeedback(null);
+    setLiveStatus((prev) => ({
+      url: prev?.url ?? wikiUrl,
+      reachable: false,
+      repoUrl: prev?.repoUrl ?? 'https://github.com/OpenDKG/DKG-Wiki',
+      hasToken: Boolean(prev?.hasToken),
+      installDir: chosenDir ?? undefined,
+      installProgress: {
+        active: true,
+        percent: 5,
+        stage: 'Preparing light DKG-Workspace…',
+        installDir: chosenDir ?? undefined,
+      },
+    }));
     try {
-      const res = await daemonApi.installWiki(chosenDir);
-      setPromoteFeedback({ ok: res.ok, text: res.message });
+      const res = await daemonApi.installWiki(chosenDir.trim());
+      if (!res.ok) {
+        setPromoteFeedback({ ok: false, text: res.message });
+      }
+      const fresh = await daemonApi.getWikiStatus().catch(() => null);
+      if (fresh) setLiveStatus(fresh);
     } catch (err) {
       setPromoteFeedback({
         ok: false,
@@ -672,13 +708,13 @@ function DkgWikiPopover({
         <motion.div
           ref={popoverRef}
           role="dialog"
-          aria-label="DKG-Wiki Advanced Mode"
+          aria-label="DKG-Workspace"
           initial={{ opacity: 0, x: -6, scale: 0.96 }}
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: -6, scale: 0.96 }}
           transition={SPRING_COZY}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-[9999] w-[264px] rounded-2xl p-3 shadow-2xl backdrop-blur-2xl"
+          className="fixed z-[9999] w-[276px] rounded-2xl p-3 shadow-2xl backdrop-blur-2xl"
           style={{
             top: coords.top,
             left: coords.left,
@@ -692,12 +728,12 @@ function DkgWikiPopover({
               className="font-mono-axiom text-[9px] font-bold uppercase tracking-[0.16em]"
               style={{ color: accentHex }}
             >
-              DKG-Wiki · Advanced Mode
+              DKG-Workspace · Light Relay
             </span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close DKG-Wiki popover"
+              aria-label="Close DKG-Workspace popover"
               className="cursor-pointer rounded-md p-0.5 text-slate-400 hover:bg-white/[0.08] hover:text-white"
             >
               <X size={11} />
@@ -709,11 +745,11 @@ function DkgWikiPopover({
               <span
                 className={cn(
                   'h-2 w-2 shrink-0 rounded-full',
-                  reachable ? 'bg-emerald-400' : 'bg-amber-400/80',
+                  reachable ? 'bg-emerald-400' : isInstalling ? 'bg-sky-400 animate-pulse' : 'bg-amber-400/80',
                 )}
               />
               <span className="truncate text-[11px] font-semibold text-white">
-                {reachable ? 'Running' : 'Not Running'}
+                {reachable ? 'Running' : isInstalling ? 'Installing…' : 'Not Running'}
               </span>
             </div>
             <span className="font-mono-axiom truncate text-[10px] text-slate-400">
@@ -722,53 +758,76 @@ function DkgWikiPopover({
           </div>
 
           {!reachable && (
-            <div className="mt-2 space-y-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2">
-              <p className="text-[10px] leading-relaxed text-slate-300">
-                Choose where to install local DKG-Wiki (or link an existing folder):
-              </p>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={wikiInstallDirInput}
-                  onChange={(e) => setWikiInstallDirInput(e.target.value)}
-                  placeholder="Click Browse… to choose folder"
-                  aria-label="DKG-Wiki install folder"
-                  className="font-mono-axiom min-w-0 flex-1 rounded-xl border border-white/10 bg-[var(--surface-input)] px-2.5 py-1 text-[10px] text-[var(--text-primary)] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={wikiActionBusy !== null}
-                  onClick={() => void handlePickWikiFolder()}
-                  title="Choose folder"
-                  aria-label="Browse for DKG-Wiki folder"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.08] px-2 py-1 text-[10px] font-semibold text-white transition hover:bg-white/[0.15] disabled:opacity-45"
-                >
-                  <FolderOpen size={11} />
-                  <span>Browse…</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                disabled={!daemonOnline || wikiActionBusy !== null}
-                onClick={() => void handleInstallWiki()}
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.08] py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/[0.14] disabled:opacity-45"
-              >
-                <BookOpen size={11} />
-                <span>
-                  {wikiActionBusy === 'install'
-                    ? 'Installing DKG-Wiki…'
-                    : wikiInstallDirInput.trim()
-                      ? 'Install & Connect DKG-Wiki'
-                      : 'Choose Folder & Install DKG-Wiki'}
-                </span>
-              </button>
+            <div className="mt-2 space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5">
+              {isInstalling && installProgress ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <span className="truncate font-medium text-slate-200">
+                      {installProgress.stage}
+                    </span>
+                    <span
+                      className="font-mono-axiom shrink-0 font-bold tabular-nums"
+                      style={{ color: accentHex }}
+                    >
+                      {Math.round(installProgress.percent)}%
+                    </span>
+                  </div>
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                    <motion.div
+                      className="h-full rounded-full"
+                      initial={false}
+                      animate={{ width: `${Math.max(4, Math.min(100, installProgress.percent))}%` }}
+                      transition={{ duration: 0.35, ease: 'easeOut' }}
+                      style={{
+                        background: `linear-gradient(90deg, ${accentHex}, #38bdf8)`,
+                      }}
+                    />
+                  </div>
+                  {installProgress.installDir && (
+                    <p
+                      className="font-mono-axiom truncate text-[9px] text-slate-400"
+                      title={installProgress.installDir}
+                    >
+                      {installProgress.installDir}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <p className="text-[10px] leading-relaxed text-slate-300">
+                    Light Cloud Relay edition · zero heavy local nodes. Pick a drive or folder — <span className="font-mono-axiom text-slate-100">DKG-Workspace</span> is created automatically.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!daemonOnline}
+                    onClick={() => void handleInstallWiki()}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.14] bg-white/[0.09] py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/[0.16] disabled:opacity-45"
+                  >
+                    <FolderOpen size={12} />
+                    <span>Choose Folder &amp; Install DKG-Workspace</span>
+                  </button>
+                  {effectiveStatus?.installDir && (
+                    <p
+                      className="font-mono-axiom truncate text-[9px] text-slate-400"
+                      title={effectiveStatus.installDir}
+                    >
+                      Folder: {effectiveStatus.installDir}
+                    </p>
+                  )}
+                </>
+              )}
+              {installProgress?.error && !isInstalling && (
+                <p className="rounded-lg border border-rose-400/30 bg-rose-500/12 px-2 py-1 text-[10px] leading-snug text-rose-200">
+                  {installProgress.error}
+                </p>
+              )}
             </div>
           )}
 
           <div className="mt-2 space-y-1.5">
             <button
               type="button"
-              disabled={wikiActionBusy !== null}
+              disabled={wikiActionBusy !== null || isInstalling}
               onClick={() => void handleOpenWikiSmart()}
               className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
               style={{ backgroundColor: accentHex }}
@@ -776,14 +835,14 @@ function DkgWikiPopover({
               <ExternalLink size={12} />
               <span>
                 {wikiActionBusy === 'launch'
-                  ? 'Starting DKG-Wiki…'
-                  : 'Open DKG-Wiki (Auto-Start)'}
+                  ? 'Starting DKG-Workspace…'
+                  : 'Open DKG-Workspace (Auto-Start)'}
               </span>
             </button>
 
             <button
               type="button"
-              disabled={!daemonOnline || promoting}
+              disabled={!daemonOnline || promoting || isInstalling}
               onClick={() => void handlePromote()}
               className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.06] py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/[0.12] disabled:cursor-not-allowed disabled:opacity-45"
               style={
@@ -793,7 +852,7 @@ function DkgWikiPopover({
               }
             >
               <Send size={11} style={{ color: accentHex }} />
-              <span>{promoting ? 'Sending…' : 'Send Latest Note/Plan to Wiki'}</span>
+              <span>{promoting ? 'Sending…' : 'Send Latest Note/Plan to Workspace'}</span>
             </button>
           </div>
 
@@ -816,7 +875,7 @@ function DkgWikiPopover({
             className="mt-2 inline-flex cursor-pointer items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-white"
           >
             {configOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-            <span>Wiki URL &amp; Token</span>
+            <span>Workspace URL &amp; Token</span>
           </button>
 
           {configOpen && (
@@ -1362,8 +1421,8 @@ export function CaptureSideRail({
           }}
           onMouseEnter={() => setHoveredTool('wiki')}
           onMouseLeave={() => setHoveredTool(null)}
-          aria-label="DKG-Wiki Knowledge Workspace"
-          title="DKG-Wiki Knowledge Workspace"
+          aria-label="DKG-Workspace"
+          title="DKG-Workspace"
           aria-expanded={wikiOpen}
           className="btn-2030-glass relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl"
           style={

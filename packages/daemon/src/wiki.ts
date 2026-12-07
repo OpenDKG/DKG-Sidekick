@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { WorkspaceItem } from '@dkg-mini/shared';
+import type { DkgWikiInstallProgress, WorkspaceItem } from '@dkg-mini/shared';
 import type { DaemonStore } from './db.js';
 import { isHttpsOrLoopbackUrl } from './access-control.js';
 import { LocalSecretVault } from './vault.js';
@@ -23,6 +23,8 @@ export interface DkgWikiStatus {
   repoUrl: string;
   hasToken: boolean;
   lastError?: string;
+  installDir?: string;
+  installProgress?: DkgWikiInstallProgress;
 }
 
 export interface UpdateDkgWikiSettingsInput {
@@ -149,6 +151,7 @@ export class DkgWikiBridge {
   private readonly vault: LocalSecretVault;
 
   private readonly dataDir: string;
+  private installProgress: DkgWikiInstallProgress | null = null;
 
   constructor(options: DkgWikiBridgeOptions) {
     this.store = options.store;
@@ -200,6 +203,7 @@ export class DkgWikiBridge {
   public async getStatus(): Promise<DkgWikiStatus> {
     const url = this.getConfiguredUrl();
     const hasToken = this.hasToken();
+    const installDir = this.store.getSetting(SETTING_WIKI_INSTALL_DIR)?.trim() || undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 580);
 
@@ -209,11 +213,22 @@ export class DkgWikiBridge {
         signal: controller.signal,
       });
       if (res.ok) {
+        if (this.installProgress?.active) {
+          this.installProgress = {
+            active: false,
+            percent: 100,
+            stage: 'DKG-Workspace connected (Cloud Relay).',
+            installDir: this.installProgress.installDir ?? installDir,
+            done: true,
+          };
+        }
         return {
           url,
           reachable: true,
           repoUrl: DKG_WIKI_REPO_URL,
           hasToken,
+          ...(installDir ? { installDir } : {}),
+          ...(this.installProgress ? { installProgress: this.installProgress } : {}),
         };
       }
       return {
@@ -221,7 +236,9 @@ export class DkgWikiBridge {
         reachable: false,
         repoUrl: DKG_WIKI_REPO_URL,
         hasToken,
-        lastError: `DKG-Wiki healthz returned HTTP ${res.status}`,
+        lastError: `DKG-Workspace healthz returned HTTP ${res.status}`,
+        ...(installDir ? { installDir } : {}),
+        ...(this.installProgress ? { installProgress: this.installProgress } : {}),
       };
     } catch (err) {
       // #26: the configured URL is user-chosen, so never hand back the network error text
@@ -233,8 +250,10 @@ export class DkgWikiBridge {
         hasToken,
         lastError:
           err instanceof Error && err.name === 'AbortError'
-            ? 'DKG-Wiki did not answer in time'
-            : 'DKG-Wiki is not reachable',
+            ? 'DKG-Workspace did not answer in time'
+            : 'DKG-Workspace is not reachable',
+        ...(installDir ? { installDir } : {}),
+        ...(this.installProgress ? { installProgress: this.installProgress } : {}),
       };
     } finally {
       clearTimeout(timer);
@@ -601,9 +620,11 @@ export class DkgWikiBridge {
     const savedInstallDir = this.store.getSetting(SETTING_WIKI_INSTALL_DIR)?.trim();
     const repoDirs = [
       ...(savedInstallDir ? [savedInstallDir] : []),
+      path.join(home, 'DKG-Workspace'),
       path.join(home, 'DKG-Wiki'),
       path.join(home, '.dkg-wiki'),
       path.resolve(process.cwd(), '..', 'DKG Wikijs'),
+      path.resolve(process.cwd(), '..', 'DKG-Workspace'),
       path.resolve(process.cwd(), '..', 'DKG-Wiki'),
     ];
     for (const dir of repoDirs) {
@@ -648,27 +669,43 @@ export class DkgWikiBridge {
       }
     })();
 
+    const relayUrl =
+      this.store.getSetting('dkgRelayUrl')?.trim() || 'https://relay.opendkg.org';
+    const lightEnv = {
+      ...process.env,
+      DKG_TRANSPORT_MODE: 'cloud-relay',
+      DKG_RELAY_URL: relayUrl,
+      DKG_WIKI_SKIP_LOCAL_NODE: '1',
+    };
+
     try {
       if (found.kind === 'binary') {
         spawn(found.path, [], {
           cwd: found.cwd,
+          env: lightEnv,
           detached: true,
           stdio: 'ignore',
           windowsHide: true,
         }).unref();
       } else {
-        const dbPath = path.join(found.cwd, 'data', 'opendkg.sqlite');
+        const rootDb = path.join(found.cwd, 'opendkg.db');
+        const legacyDb = path.join(found.cwd, 'data', 'opendkg.sqlite');
+        const dbPath = fs.existsSync(rootDb)
+          ? rootDb
+          : fs.existsSync(legacyDb)
+            ? legacyDb
+            : rootDb;
         if (process.platform === 'win32') {
           spawn(
             'cmd.exe',
             ['/d', '/s', '/c', `pnpm exec tsx apps/cli/src/main.ts serve --database "${dbPath}" --port ${port}`],
-            { cwd: found.cwd, detached: true, stdio: 'ignore', windowsHide: true },
+            { cwd: found.cwd, env: lightEnv, detached: true, stdio: 'ignore', windowsHide: true },
           ).unref();
         } else {
           spawn(
             'pnpm',
             ['exec', 'tsx', 'apps/cli/src/main.ts', 'serve', '--database', dbPath, '--port', port],
-            { cwd: found.cwd, detached: true, stdio: 'ignore' },
+            { cwd: found.cwd, env: lightEnv, detached: true, stdio: 'ignore' },
           ).unref();
         }
       }
@@ -678,7 +715,7 @@ export class DkgWikiBridge {
         launched: false,
         installed: true,
         url,
-        message: `Failed to start DKG-Wiki: ${err instanceof Error ? err.message : String(err)}`,
+        message: `Failed to start DKG-Workspace: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
 
@@ -695,89 +732,88 @@ export class DkgWikiBridge {
       launched: true,
       installed: true,
       url,
-      message: 'DKG-Wiki is starting up — opening now.',
+      message: 'DKG-Workspace is starting up — opening now.',
     };
   }
 
   /**
-   * Download & run the latest OS-native DKG-Wiki release installer, or fall back to
-   * OpenDKG/DKG-Wiki's official one-shot install.ps1 / install.sh script automatically.
+   * Resolves a user-picked folder from the OS folder picker:
+   * - If it already contains a DKG-Workspace checkout (`apps/cli/src/main.ts` or `.git`), keep it as-is.
+   * - If the user selected a drive root (e.g. `D:\`, `/`) or any existing non-repo folder (e.g. `D:\Apps`),
+   *   automatically append `DKG-Workspace` so the installer never collides with an existing directory.
+   */
+  private resolveInstallTargetDir(rawDir: string): string {
+    const resolved = path.resolve(rawDir.trim());
+    const hasExistingCli = fs.existsSync(path.join(resolved, 'apps', 'cli', 'src', 'main.ts'));
+    const hasGit = fs.existsSync(path.join(resolved, '.git'));
+    if (hasExistingCli || hasGit) {
+      return resolved;
+    }
+    const isRoot = path.parse(resolved).root === resolved;
+    if (isRoot || fs.existsSync(resolved)) {
+      return path.join(resolved, 'DKG-Workspace');
+    }
+    return resolved;
+  }
+
+  /**
+   * Install & launch the light Cloud Relay edition of DKG-Workspace (zero heavy local nodes),
+   * tracking live percentage progress in `this.installProgress`.
    */
   public async installAndLaunchWiki(customInstallDir?: string): Promise<{
     ok: boolean;
     url: string;
+    installDir?: string;
     downloadedPath?: string;
     message: string;
   }> {
     const url = this.getConfiguredUrl();
     const trimmedDir = customInstallDir?.trim();
-    if (trimmedDir) {
-      this.store.setSetting(SETTING_WIKI_INSTALL_DIR, trimmedDir);
-    }
-    const existing = await this.launchLocalWiki();
-    if (existing.ok) {
-      return { ok: true, url, message: existing.message };
-    }
-
     if (!trimmedDir) {
       return {
         ok: false,
         url,
-        message: 'Please choose an install folder first (e.g. D:\\Apps\\DKG-Wiki).',
+        message: 'Please choose an install folder first.',
       };
+    }
+
+    const installDir = this.resolveInstallTargetDir(trimmedDir);
+    this.store.setSetting(SETTING_WIKI_INSTALL_DIR, installDir);
+
+    // If DKG-Workspace is already present in this folder, start & connect immediately.
+    if (fs.existsSync(path.join(installDir, 'apps', 'cli', 'src', 'main.ts'))) {
+      this.installProgress = {
+        active: true,
+        percent: 88,
+        stage: 'Starting existing DKG-Workspace (Cloud Relay)…',
+        installDir,
+      };
+      const existing = await this.launchLocalWiki();
+      if (existing.ok) {
+        this.installProgress = {
+          active: false,
+          percent: 100,
+          stage: 'DKG-Workspace connected (Cloud Relay).',
+          installDir,
+          done: true,
+        };
+        return { ok: true, url, installDir, message: existing.message };
+      }
     }
 
     const dlDir = path.join(this.dataDir, 'downloads');
     fs.mkdirSync(dlDir, { recursive: true });
 
-    // 1. Check latest GitHub Release for a native desktop installer asset first.
-    try {
-      const relRes = await this.fetchFn(
-        'https://api.github.com/repos/OpenDKG/DKG-Wiki/releases/latest',
-        { headers: { accept: 'application/vnd.github+json', 'user-agent': 'DKG-Sidekick/1.5' } },
-      );
-      if (relRes.ok) {
-        const rel = (await relRes.json()) as {
-          assets?: Array<{ name: string; browser_download_url: string }>;
-        };
-        const assets = rel.assets ?? [];
-        const matcher =
-          process.platform === 'win32'
-            ? (n: string) => /setup\.exe$|\.msi$|\.exe$/i.test(n)
-            : process.platform === 'darwin'
-              ? (n: string) => /\.dmg$/i.test(n)
-              : (n: string) => /\.AppImage$|\.deb$/i.test(n);
-        const asset = assets.find((a) => matcher(a.name));
-        if (asset) {
-          const dest = path.join(dlDir, path.basename(asset.name));
-          const binRes = await this.fetchFn(asset.browser_download_url);
-          if (binRes.ok) {
-            fs.writeFileSync(dest, Buffer.from(await binRes.arrayBuffer()));
-            if (process.platform === 'win32') {
-              spawn('cmd', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-            } else if (process.platform === 'darwin') {
-              spawn('open', [dest], { detached: true, stdio: 'ignore' }).unref();
-            } else {
-              fs.chmodSync(dest, 0o755);
-              spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
-            }
-            return {
-              ok: true,
-              url,
-              downloadedPath: dest,
-              message: `Downloaded & launched ${asset.name} — DKG-Wiki will connect automatically once installed.`,
-            };
-          }
-        }
-      }
-    } catch {
-      // Fall through to official one-shot script installer
-    }
+    this.installProgress = {
+      active: true,
+      percent: 6,
+      stage: 'Downloading light DKG-Workspace installer…',
+      installDir,
+    };
 
-    // 2. Fallback: download and execute OpenDKG/DKG-Wiki's official one-shot installer script.
     try {
       const isWin = process.platform === 'win32';
-      const scriptName = isWin ? 'dkg-wiki-install.ps1' : 'dkg-wiki-install.sh';
+      const scriptName = isWin ? 'dkg-workspace-install.ps1' : 'dkg-workspace-install.sh';
       const scriptUrl = isWin
         ? 'https://raw.githubusercontent.com/OpenDKG/DKG-Wiki/main/scripts/install.ps1'
         : 'https://raw.githubusercontent.com/OpenDKG/DKG-Wiki/main/scripts/install.sh';
@@ -785,17 +821,29 @@ export class DkgWikiBridge {
         headers: { 'user-agent': 'DKG-Sidekick/1.5' },
       });
       if (!scriptRes.ok) {
+        this.installProgress = {
+          active: false,
+          percent: 0,
+          stage: 'Download failed',
+          installDir,
+          error: `Could not download DKG-Workspace installer (HTTP ${scriptRes.status}).`,
+        };
         return {
           ok: false,
           url,
-          message: `Could not download DKG-Wiki installer script (HTTP ${scriptRes.status}).`,
+          installDir,
+          message: `Could not download DKG-Workspace installer (HTTP ${scriptRes.status}).`,
         };
       }
       const scriptPath = path.join(dlDir, scriptName);
       fs.writeFileSync(scriptPath, await scriptRes.text(), 'utf8');
 
-      const installDir = trimmedDir;
-      fs.mkdirSync(installDir, { recursive: true });
+      // Ensure parent directory exists, but do NOT pre-create installDir so git clone succeeds cleanly.
+      const parentDir = path.dirname(installDir);
+      if (parentDir && parentDir !== installDir) {
+        fs.mkdirSync(parentDir, { recursive: true });
+      }
+
       const port = (() => {
         try {
           return new URL(url).port || '3929';
@@ -803,34 +851,136 @@ export class DkgWikiBridge {
           return '3929';
         }
       })();
+      const relayUrl =
+        this.store.getSetting('dkgRelayUrl')?.trim() || 'https://relay.opendkg.org';
+
       const env = {
         ...process.env,
         OPENDKG_DIR: installDir,
         OPENDKG_PORT: port,
+        OPENDKG_NO_SERVE: '1',
+        DKG_TRANSPORT_MODE: 'cloud-relay',
+        DKG_RELAY_URL: relayUrl,
+        DKG_WIKI_SKIP_LOCAL_NODE: '1',
       };
 
-      if (isWin) {
-        spawn(
-          'powershell.exe',
-          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
-          { env, detached: true, stdio: 'ignore', windowsHide: true },
-        ).unref();
-      } else {
-        fs.chmodSync(scriptPath, 0o755);
-        spawn('bash', [scriptPath], { env, detached: true, stdio: 'ignore' }).unref();
-      }
+      this.installProgress = {
+        active: true,
+        percent: 14,
+        stage: 'Cloning light DKG-Workspace…',
+        installDir,
+      };
+
+      const child = isWin
+        ? spawn(
+            'powershell.exe',
+            ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+            { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+          )
+        : (() => {
+            fs.chmodSync(scriptPath, 0o755);
+            return spawn('bash', [scriptPath], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+          })();
+
+      let lastErrLine = '';
+      const handleOutput = (chunk: Buffer, isErr: boolean) => {
+        const text = chunk.toString('utf8');
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        for (const line of lines) {
+          if (isErr && !line.startsWith('Cloning') && !line.startsWith('Resolving')) {
+            lastErrLine = line.slice(0, 180);
+          }
+          // Silently capture generated workspace bearer token if emitted during first-run setup
+          const tokenMatch = /\b(opd_[A-Za-z0-9_-]{16,})\b/.exec(line);
+          if (tokenMatch && !this.hasToken()) {
+            void this.updateSettings({ token: tokenMatch[1] });
+          }
+
+          const cur = this.installProgress;
+          if (!cur || !cur.active) continue;
+
+          if (/cloning|updating existing checkout/i.test(line)) {
+            this.installProgress = { ...cur, percent: Math.max(cur.percent, 22), stage: 'Cloning light DKG-Workspace…' };
+          } else if (/installing dependencies/i.test(line)) {
+            this.installProgress = { ...cur, percent: Math.max(cur.percent, 40), stage: 'Installing packages…' };
+          } else if (/building workspace/i.test(line)) {
+            this.installProgress = { ...cur, percent: Math.max(cur.percent, 68), stage: 'Building DKG-Workspace (Cloud Relay)…' };
+          } else if (/initializing local sqlite|existing database found/i.test(line)) {
+            this.installProgress = { ...cur, percent: Math.max(cur.percent, 86), stage: 'Configuring SQLite & Cloud Relay…' };
+          } else if (/install complete/i.test(line)) {
+            this.installProgress = { ...cur, percent: Math.max(cur.percent, 92), stage: 'Starting DKG-Workspace…' };
+          } else if (cur.percent >= 40 && cur.percent < 65) {
+            this.installProgress = { ...cur, percent: Math.min(65, cur.percent + 1) };
+          } else if (cur.percent >= 68 && cur.percent < 84) {
+            this.installProgress = { ...cur, percent: Math.min(84, cur.percent + 1) };
+          }
+        }
+      };
+
+      child.stdout?.on('data', (chunk: Buffer) => handleOutput(chunk, false));
+      child.stderr?.on('data', (chunk: Buffer) => handleOutput(chunk, true));
+
+      child.on('error', (err) => {
+        this.installProgress = {
+          active: false,
+          percent: this.installProgress?.percent ?? 0,
+          stage: 'Installation failed',
+          installDir,
+          error: err.message,
+        };
+      });
+
+      child.on('close', (code) => {
+        if (code === 0) {
+          this.installProgress = {
+            active: true,
+            percent: 94,
+            stage: 'Starting DKG-Workspace (Cloud Relay)…',
+            installDir,
+          };
+          void this.launchLocalWiki().then((launched) => {
+            this.installProgress = {
+              active: false,
+              percent: 100,
+              stage: launched.ok
+                ? 'DKG-Workspace installed & connected.'
+                : 'Installed — click Open to start.',
+              installDir,
+              done: true,
+            };
+          });
+        } else {
+          this.installProgress = {
+            active: false,
+            percent: this.installProgress?.percent ?? 0,
+            stage: 'Installation failed',
+            installDir,
+            error: lastErrLine || `Installer exited with code ${code ?? 'unknown'}`,
+          };
+        }
+      });
 
       return {
         ok: true,
         url,
+        installDir,
         downloadedPath: scriptPath,
-        message: `Installing DKG-Wiki into ${installDir} in the background — it will start and connect automatically on port ${port}.`,
+        message: `Installing light DKG-Workspace into ${installDir}…`,
       };
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.installProgress = {
+        active: false,
+        percent: 0,
+        stage: 'Installation failed',
+        installDir,
+        error: msg,
+      };
       return {
         ok: false,
         url,
-        message: `DKG-Wiki auto-install failed: ${err instanceof Error ? err.message : String(err)}`,
+        installDir,
+        message: `DKG-Workspace auto-install failed: ${msg}`,
       };
     }
   }

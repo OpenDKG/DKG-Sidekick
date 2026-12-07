@@ -597,12 +597,24 @@ export const UpdateStatusSchema = z.object({
 });
 export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
 
+export const DkgWikiInstallProgressSchema = z.object({
+  active: z.boolean(),
+  percent: z.number().min(0).max(100),
+  stage: z.string(),
+  installDir: z.string().optional(),
+  done: z.boolean().optional(),
+  error: z.string().optional(),
+});
+export type DkgWikiInstallProgress = z.infer<typeof DkgWikiInstallProgressSchema>;
+
 export const DkgWikiStatusSchema = z.object({
   url: z.string(),
   reachable: z.boolean(),
   repoUrl: z.string(),
   hasToken: z.boolean(),
   lastError: z.string().optional(),
+  installDir: z.string().optional(),
+  installProgress: DkgWikiInstallProgressSchema.optional(),
 });
 export type DkgWikiStatus = z.infer<typeof DkgWikiStatusSchema>;
 
