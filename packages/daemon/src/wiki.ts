@@ -916,9 +916,9 @@ export class DkgWikiBridge {
           if (isErr && !line.startsWith('Cloning') && !line.startsWith('Resolving')) {
             lastErrLine = line.slice(0, 180);
           }
-          // Silently capture generated workspace bearer token if emitted during first-run setup
+          // Silently capture generated workspace bearer token emitted during first-run setup
           const tokenMatch = /\b(opd_[A-Za-z0-9_-]{16,})\b/.exec(line);
-          if (tokenMatch && !this.hasToken()) {
+          if (tokenMatch) {
             void this.updateSettings({ token: tokenMatch[1] });
           }
 
