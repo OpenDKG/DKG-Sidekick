@@ -838,9 +838,9 @@ export class DkgWikiBridge {
       const scriptPath = path.join(dlDir, scriptName);
       fs.writeFileSync(scriptPath, await scriptRes.text(), 'utf8');
 
-      // Ensure parent directory exists, but do NOT pre-create installDir so git clone succeeds cleanly.
+      // Ensure parent directory exists, but skip if it already exists (Windows throws EPERM on mkdir('H:\\')).
       const parentDir = path.dirname(installDir);
-      if (parentDir && parentDir !== installDir) {
+      if (parentDir && parentDir !== installDir && !fs.existsSync(parentDir)) {
         fs.mkdirSync(parentDir, { recursive: true });
       }
 
