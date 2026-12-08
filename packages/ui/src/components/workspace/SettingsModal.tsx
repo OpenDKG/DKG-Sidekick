@@ -1420,7 +1420,7 @@ export function SettingsModal({
             <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                <span>OriginTrail DKG V10 (WM / SWM)</span>
+                <span>OriginTrail DKG V10 (Advanced Node)</span>
                 <span
                   className={`font-mono-axiom inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold ${dkgDisplayPill.pill}`}
                   title={
@@ -1465,7 +1465,7 @@ export function SettingsModal({
             <div className="font-mono-axiom mt-2 space-y-0.5 text-[10px] text-[var(--text-muted)]">
               <p>Node URL: {dkgStatus?.url ?? 'http://127.0.0.1:9200'}</p>
               <p>Context Graph: {dkgStatus?.contextGraphId ?? 'dkg-mini-team'}</p>
-              <p>Queued SWM Packets: {dkgStatus?.queuedSyncCount ?? 0}</p>
+              <p>Queued Sync Items: {dkgStatus?.queuedSyncCount ?? 0}</p>
               {(dkgStatus?.deadLetterCount ?? 0) > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-0.5 text-amber-300">
                   <span>Rejected Queue Items: {dkgStatus?.deadLetterCount}</span>
@@ -1842,7 +1842,7 @@ export function SettingsModal({
                   </p>
                   <p className="text-[10px] text-[var(--text-muted)]">
                     Start hidden in the system tray (no floating pill) while keeping MCP, Blackbox
-                    guardrails, and SWM sync active for your IDE.
+                    guardrails, and live sync active for your IDE.
                   </p>
                 </div>
                 <input

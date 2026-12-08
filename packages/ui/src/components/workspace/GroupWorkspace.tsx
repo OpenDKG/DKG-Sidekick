@@ -1170,7 +1170,7 @@ export function GroupWorkspace({
         mode: 'group',
       });
       if (!res.ok) {
-        setErrorMsg(res.error || 'Could not save message to DKG-Wiki');
+        setErrorMsg(res.error || 'Could not save message to DKG-Workspace');
         return;
       }
       setSavedWikiMsgIds((prev) => ({ ...prev, [msg.id]: true }));
@@ -1182,7 +1182,7 @@ export function GroupWorkspace({
         });
       }, 2600);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save to DKG-Wiki');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save to DKG-Workspace');
     } finally {
       setSavingWikiMsgId(null);
     }
@@ -2448,7 +2448,7 @@ export function GroupWorkspace({
                                     type="button"
                                     disabled={savingWikiMsgId === msg.id || !daemonOnline}
                                     onClick={() => void handleSaveMsgToWiki(msg)}
-                                    title="Save this message to DKG-Wiki"
+                                    title="Save this message to DKG-Workspace"
                                     className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-emerald-300 hover:bg-emerald-500/15 disabled:opacity-45"
                                   >
                                     {savingWikiMsgId === msg.id ? (

@@ -1190,7 +1190,7 @@ export function MagicInput({
                           )}
                         </span>
                         <span className='font-mono-axiom ml-2 shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] opacity-85'>
-                          Team SWM
+                          Team Sync
                         </span>
                       </button>
 

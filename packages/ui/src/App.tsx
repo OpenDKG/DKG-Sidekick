@@ -1124,7 +1124,7 @@ export function App() {
               if (!focusDndRef.current) {
                 void notifyUser(
                   'Handoff Approval Needed',
-                  `Agent ${event.run.targetHandle} paused for HITL confirmation.`,
+                  `Agent ${event.run.targetHandle} is waiting for your approval.`,
                 );
               }
             } else if (event.run.status === 'completed') {
@@ -2759,7 +2759,7 @@ export function App() {
         const recipients = patch.recipients ?? (patch.recipient ? [patch.recipient] : []);
         const label =
           recipients.length === 0
-            ? 'Team SWM'
+            ? 'Team Sync'
             : recipients.some((r) => r.kind === 'team' || r.handle.toLowerCase() === '@team')
               ? 'All Team (@team)'
               : recipients.length === 1
@@ -3481,7 +3481,7 @@ export function App() {
                     if (!candidate) return null;
                     const res = await daemonApi.promoteToWiki({ itemId: candidate.id });
                     if (res.ok) {
-                      showBanner(`Sent "${candidate.title}" to DKG-Wiki`);
+                      showBanner(`Sent "${candidate.title}" to DKG-Workspace`);
                     }
                     return res;
                   }}

@@ -112,7 +112,7 @@ interface HandoffWorkspaceProps {
 
 const GUARD_MODE_LABELS: Record<GuardMode, string> = {
   strict: 'Strict',
-  hitl: 'HITL',
+  hitl: 'Approval',
   audit: 'Audit',
 };
 
@@ -858,7 +858,7 @@ export function HandoffWorkspace({
             No agent handoffs yet
           </p>
           <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-            Dispatch a guarded task above to stream live agent execution logs & HITL approvals.
+            Dispatch a guarded task above to stream live agent progress & approval requests.
           </p>
         </div>
       ) : (

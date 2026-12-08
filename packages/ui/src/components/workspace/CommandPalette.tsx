@@ -163,7 +163,7 @@ export function CommandPalette({
     },
     {
       id: 'sync',
-      label: 'Sync DKG SWM',
+      label: 'Sync Cloud Relay & DKG',
       icon: <RefreshCw size={13} />,
       run: () => {
         void onSyncDkg();
