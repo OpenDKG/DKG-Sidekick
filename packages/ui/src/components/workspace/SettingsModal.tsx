@@ -63,6 +63,7 @@ import {
 import { useDialogFocusTrap } from '../../lib/useDialogFocusTrap';
 import { HarnessesMcpSection } from './HarnessesMcpSection';
 import { RelaySyncCard } from './RelaySyncCard';
+import { WikiInstallCard } from './WikiInstallCard';
 import { SecurityGuardCard } from './SecurityGuardCard';
 import { TeamsAndMembersSection } from './TeamsAndMembersSection';
 
@@ -1176,6 +1177,9 @@ export function SettingsModal({
             accentHex={modeTheme.accentHex}
             daemonOnline={daemonOnline}
           />
+
+          {/* OpenDKG Workspace (DKG-Wiki) Auto-OS 1-Shot Installer & Quick Launch */}
+          <WikiInstallCard accentHex={modeTheme.accentHex} />
 
           {/* Remote / Local Daemon Connection */}
           <div
