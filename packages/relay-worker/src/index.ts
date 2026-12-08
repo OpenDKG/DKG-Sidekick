@@ -139,6 +139,60 @@ function normalizeSeverity(raw: unknown): 'low' | 'medium' | 'high' | 'critical'
   return 'medium';
 }
 
+async function readNetworkStats(env: RelayWorkerEnv, findingsCount: number) {
+  const nowIso = new Date().toISOString();
+  try {
+    const row = await env.DB.prepare(
+      `SELECT context_graph_id, graph_assets, downloaded_triples, verified_rules,
+              ioc_rules, dependency_rules, injection_rules, skill_rules,
+              community_threats, findings_logged, synced_at_utc
+       FROM network_stats
+       LIMIT 1`,
+    ).first<{
+      context_graph_id?: string;
+      graph_assets?: number;
+      downloaded_triples?: number;
+      verified_rules?: number;
+      ioc_rules?: number;
+      dependency_rules?: number;
+      injection_rules?: number;
+      skill_rules?: number;
+      community_threats?: number;
+      findings_logged?: number;
+      synced_at_utc?: string;
+    }>();
+    if (row) {
+      return {
+        contextGraphId: row.context_graph_id ?? 'axiom-security-memory',
+        graphAssets: Number(row.graph_assets ?? Math.max(1, findingsCount)),
+        downloadedTriples: Number(row.downloaded_triples ?? findingsCount * 12),
+        verifiedRules: Number(row.verified_rules ?? findingsCount),
+        communityThreats: Number(row.community_threats ?? findingsCount),
+        findingsLogged: Number(row.findings_logged ?? findingsCount),
+        syncedAtUtc: row.synced_at_utc ?? nowIso,
+        ruleset: {
+          ioc: Number(row.ioc_rules ?? 0),
+          dependency: Number(row.dependency_rules ?? 0),
+          injection: Number(row.injection_rules ?? 0),
+          skill: Number(row.skill_rules ?? 0),
+          community: Number(row.community_threats ?? 0),
+        },
+      };
+    }
+  } catch {
+    // Self-hosted relay without legacy network_stats table: fall back to findings count.
+  }
+  return {
+    contextGraphId: 'axiom-security-memory',
+    graphAssets: Math.max(1, findingsCount),
+    downloadedTriples: findingsCount * 12,
+    verifiedRules: findingsCount,
+    communityThreats: findingsCount,
+    findingsLogged: findingsCount,
+    syncedAtUtc: nowIso,
+  };
+}
+
 async function handleHealth(env: RelayWorkerEnv): Promise<Response> {
   const counts = await env.DB.prepare(
     `SELECT
@@ -149,7 +203,7 @@ async function handleHealth(env: RelayWorkerEnv): Promise<Response> {
 
   const findingsCount = Number(counts?.total ?? 0);
   const queuedCount = Number(counts?.queued ?? 0);
-  const nowIso = new Date().toISOString();
+  const networkStats = await readNetworkStats(env, findingsCount);
 
   return jsonResponse({
     ok: true,
@@ -163,15 +217,21 @@ async function handleHealth(env: RelayWorkerEnv): Promise<Response> {
       'sidekick-e2ee-relay',
       'wiki-swm-relay',
     ],
-    networkStats: {
-      contextGraphId: 'axiom-security-memory',
-      graphAssets: Math.max(1, findingsCount),
-      downloadedTriples: findingsCount * 12,
-      verifiedRules: findingsCount,
-      communityThreats: findingsCount,
-      findingsLogged: findingsCount,
-      syncedAtUtc: nowIso,
-    },
+    endpoints: [
+      '/v1/health',
+      '/v1/stats',
+      '/v1/findings',
+      '/v1/feed.json',
+      '/v1/blackbox/ruleset',
+      '/v1/relay/envelopes',
+      '/v1/relay/graphs',
+      '/v1/relay/swm/:graph/assets/:name',
+      '/v1/relay/vm/anchor',
+      '/v1/wiki/swm/:subgraph/:revisionId',
+      '/v1/wiki/archive/:subgraph/:revisionId',
+      '/v1/wiki/acks',
+    ],
+    networkStats,
   });
 }
 
@@ -798,10 +858,10 @@ export async function handleRelayRequest(
   const url = new URL(request.url);
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
 
-  if (request.method === 'GET' && (pathname === '/' || pathname === '/v1/health')) {
+  if (request.method === 'GET' && (pathname === '/' || pathname === '/v1/health' || pathname === '/v1/stats')) {
     return handleHealth(env);
   }
-  if (request.method === 'GET' && pathname === '/v1/findings') {
+  if (request.method === 'GET' && (pathname === '/v1/findings' || pathname === '/v1/feed.json')) {
     return handleGetFindings(url, env);
   }
   if (request.method === 'POST' && pathname === '/v1/findings') {
