@@ -33,7 +33,7 @@ describe('PocketBot', () => {
       render(<PocketBot mood={mood} mode="note" />).container;
     expect(html('listening').querySelector('.pb-arcs')).not.toBeNull();
     expect(html('idle').querySelector('.pb-arcs')).toBeNull();
-    const eyeX = (c: HTMLElement) => c.querySelector('ellipse')!.getAttribute('cx');
+    const eyeX = (c: HTMLElement) => c.querySelector('ellipse[data-eye="left"]')!.getAttribute('cx');
     expect(eyeX(html('peeking'))).not.toBe(eyeX(html('idle')));
   });
 

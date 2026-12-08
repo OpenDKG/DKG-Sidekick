@@ -486,7 +486,7 @@ export function PocketBot({
           ) : (
             <g>
               {/* Sculpted luminous holographic eyes (idle / listening / peeking) */}
-              <ellipse cx={25 + gazeX} cy={34.8} rx={eyeRx} ry={eyeRy} fill={eyeColor} />
+              <ellipse data-eye="left" cx={25 + gazeX} cy={34.8} rx={eyeRx} ry={eyeRy} fill={eyeColor} />
               <ellipse cx={39 + gazeX} cy={34.8} rx={eyeRx} ry={eyeRy} fill={eyeColor} />
               {!blinking && (
                 <>

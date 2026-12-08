@@ -156,7 +156,9 @@ describe('Wave 6C UX & Settings (#150, #163, #169, #174, #179)', () => {
     const tabs = Array.from(view.container.querySelectorAll('[role="tab"]')).map((el) => el.textContent?.trim());
     expect(tabs).toEqual(['General', 'People', 'AI', 'Connections', 'Security', 'Advanced']);
 
-    const urlInput = view.container.querySelector('input[type="url"]') as HTMLInputElement;
+    const urlInput = Array.from(view.container.querySelectorAll('input[type="url"]')).find((el) =>
+      (el as HTMLInputElement).placeholder.includes('43110'),
+    ) as HTMLInputElement;
     expect(urlInput).toBeTruthy();
 
     act(() => {
@@ -169,6 +171,8 @@ describe('Wave 6C UX & Settings (#150, #163, #169, #174, #179)', () => {
       b.textContent?.includes('Save & Reconnect'),
     ) as HTMLButtonElement;
     expect(saveBtn).toBeTruthy();
+
+    fetchMock.mockClear();
 
     await act(async () => {
       saveBtn.click();
