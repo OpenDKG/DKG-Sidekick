@@ -2535,6 +2535,64 @@ export class DkgBridge {
   }
 
   /**
+   * Requests an on-chain anchor via the OpenDKG Cloudflare Relay when running in `cloud-relay` mode.
+   * Publishes the item's RDF quads to the relay SWM bridge and triggers `/v1/relay/vm/anchor`.
+   */
+  public async anchorToVmViaRelay(
+    itemId: string,
+    relay: {
+      publishSwmQuads: (
+        contextGraphId: string,
+        assetName: string,
+        quads: Array<{ subject: string; predicate: string; object: string; graph: string }>,
+      ) => Promise<{ assetUri: string; swmShared: boolean }>;
+      anchorSwmAssetToVm: (
+        contextGraphId: string,
+        assetName: string,
+      ) => Promise<{ ual?: string; jobId?: string }>;
+    },
+  ): Promise<{ item: WorkspaceItem; anchor: VmAnchorState }> {
+    const item = this.store.getItemById(itemId);
+    if (!item) {
+      throw new Error(`Item ${itemId} not found`);
+    }
+    const now = new Date().toISOString();
+    const sanitizeId = (raw: string) =>
+      raw.trim().replace(/[^a-zA-Z0-9._:-]+/g, '-').slice(0, 96) || 'default';
+    const rev = crypto.createHash('sha256').update(item.updatedAt).digest('hex').slice(0, 10);
+    const name = sanitizeId(`dkg-mini-vm-${item.id}-${rev}`);
+    const cg = sanitizeId(this.getContextGraphId() || 'opendkg-sidekick-default');
+    const quads = buildWorkspaceItemQuads(item).map((q) => ({
+      subject: q.subject,
+      predicate: q.predicate,
+      object: q.object,
+      graph: q.graph ?? '',
+    }));
+
+    try {
+      await relay.publishSwmQuads(cg, name, quads);
+      const anchored = await relay.anchorSwmAssetToVm(cg, name);
+      const ual = anchored.ual ?? `ual://opendkg-relay/${cg}/${name}`;
+      const anchor = this.writeAnchor({
+        itemId,
+        state: 'confirmed',
+        ...(anchored.jobId ? { jobId: anchored.jobId } : {}),
+        kaUal: ual,
+        requestedAt: now,
+        updatedAt: now,
+      });
+      const updated = this.store.setItemDkgUal(itemId, ual, 'verifiable_vm') ?? item;
+      this.broadcast({ type: 'item_updated', item: updated });
+      this.broadcast({ type: 'bot_mood', mood: 'happy', reason: `Anchored ${ual}` });
+      return { item: updated, anchor };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.writeAnchor({ itemId, state: 'failed', error: message, requestedAt: now, updatedAt: now });
+      throw new DkgRequestError(message, 'transient');
+    }
+  }
+
+  /**
    * Requests an on-chain anchor. The item is only marked `verifiable_vm` with a UAL once the
    * node's publisher job reaches `finalized` (see {@link pollVmAnchors}). VM content is public.
    */

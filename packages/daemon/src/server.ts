@@ -1661,7 +1661,10 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         try {
           // 202: the anchor is a pending on-chain job; the item becomes `verifiable_vm` only
           // when the node's publisher job is finalized (#88).
-          const result = await dkg.anchorToVm(id);
+          const result =
+            resolveDkgTransportMode() === 'cloud-relay'
+              ? await dkg.anchorToVmViaRelay(id, relayAdapter)
+              : await dkg.anchorToVm(id);
           sendJson(res, 202, result);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
