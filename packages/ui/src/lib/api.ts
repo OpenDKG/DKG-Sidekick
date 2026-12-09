@@ -1166,6 +1166,16 @@ export const daemonApi = {
   getGroups: () =>
     apiFetch<{ groups: ChatGroup[] }>('/api/groups').then((r) => r.groups),
 
+  previewGroup: (inviteCode: string) =>
+    apiFetch<{
+      group: ChatGroup;
+      memberCount: number;
+      messages: GroupMessage[];
+      isMember: boolean;
+      locked: boolean;
+      readOnly: boolean;
+    }>(`/api/groups/preview?inviteCode=${encodeURIComponent(inviteCode)}`),
+
   createGroup: (payload: CreateGroupRequest) =>
     apiFetch<{ group: ChatGroup }>('/api/groups', {
       method: 'POST',

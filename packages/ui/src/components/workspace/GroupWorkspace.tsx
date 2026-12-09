@@ -28,8 +28,10 @@ import {
   FileText,
   Film,
   Flag,
+  Globe,
   Image as ImageIcon,
   Loader2,
+  Lock,
   Maximize2,
   MessageSquareText,
   Minimize2,
@@ -360,6 +362,7 @@ export function GroupWorkspace({
   const [newName, setNewName] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [newDesc, setNewDesc] = useState('');
+  const [newVisibility, setNewVisibility] = useState<'private' | 'public'>('private');
   const [newRequireApproval, setNewRequireApproval] = useState(true);
   const [newAllowAgentDiscussion, setNewAllowAgentDiscussion] = useState(true);
   const [newMaxAgentTurns, setNewMaxAgentTurns] = useState(3);
@@ -374,6 +377,15 @@ export function GroupWorkspace({
   const [joinIntro, setJoinIntro] = useState('');
   const [joinReason, setJoinReason] = useState('');
   const [joining, setJoining] = useState(false);
+  const [previewingGroup, setPreviewingGroup] = useState(false);
+  const [groupPreview, setGroupPreview] = useState<{
+    group: ChatGroup;
+    memberCount: number;
+    messages: GroupMessage[];
+    isMember: boolean;
+    locked: boolean;
+    readOnly: boolean;
+  } | null>(null);
 
   // Composer + handoff drawer + compact tab/scaling controls
   const [chatText, setChatText] = useState('');
@@ -534,6 +546,7 @@ export function GroupWorkspace({
   const [editName, setEditName] = useState('');
   const [editTopic, setEditTopic] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editVisibility, setEditVisibility] = useState<'private' | 'public'>('private');
   const [editRequireApproval, setEditRequireApproval] = useState(true);
   const [editAllowAgentDiscussion, setEditAllowAgentDiscussion] = useState(true);
   const [editMaxAgentTurns, setEditMaxAgentTurns] = useState(3);
@@ -614,6 +627,7 @@ export function GroupWorkspace({
     setEditName(activeGroup.name);
     setEditTopic(activeGroup.topic ?? '');
     setEditDesc(activeGroup.description ?? '');
+    setEditVisibility(activeGroup.visibility ?? 'private');
     setEditRequireApproval(activeGroup.requireJoinApproval);
     setEditAllowAgentDiscussion(activeGroup.allowAgentDiscussion);
     setEditMaxAgentTurns(activeGroup.maxAgentTurns);
@@ -632,6 +646,10 @@ export function GroupWorkspace({
   );
   const isOwner = myMember?.role === 'owner' || activeGroup?.ownerActorId === selfIdentity.actorId;
   const isAdmin = isOwner || myMember?.role === 'admin';
+  const isMember = Boolean(myMember) || isOwner;
+  const groupVisibility: 'private' | 'public' = activeGroup?.visibility ?? 'private';
+  const isPrivateLocked = Boolean(activeGroup) && groupVisibility === 'private' && !isMember;
+  const isPublicReadOnly = Boolean(activeGroup) && groupVisibility === 'public' && !isMember;
 
   useEffect(() => {
     if (activeGroup && isAdmin && subView === 'reports') {
@@ -930,6 +948,7 @@ export function GroupWorkspace({
         name: newName.trim(),
         description: newDesc.trim() || undefined,
         topic: newTopic.trim() || undefined,
+        visibility: newVisibility,
         requireJoinApproval: newRequireApproval,
         allowAgentDiscussion: newAllowAgentDiscussion,
         maxAgentTurns: newMaxAgentTurns,
@@ -940,6 +959,7 @@ export function GroupWorkspace({
       setNewName('');
       setNewTopic('');
       setNewDesc('');
+      setNewVisibility('private');
       setNewMemberIds([]);
       setCreateOpen(false);
       setSelectedGroupId(group.id);
@@ -949,6 +969,21 @@ export function GroupWorkspace({
       setErrorMsg(err instanceof Error ? err.message : 'Failed to create group');
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handlePreviewByCode = async () => {
+    if (!joinCode.trim() || previewingGroup) return;
+    setPreviewingGroup(true);
+    setErrorMsg(null);
+    try {
+      const res = await daemonApi.previewGroup(joinCode.trim());
+      setGroupPreview(res);
+    } catch (err) {
+      setGroupPreview(null);
+      setErrorMsg(err instanceof Error ? err.message : 'Could not find group for that invite code');
+    } finally {
+      setPreviewingGroup(false);
     }
   };
 
@@ -1423,22 +1458,81 @@ export function GroupWorkspace({
           <p className="text-xs font-bold text-[var(--text-primary)]">
             Request to Join a Group
           </p>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="flex items-center gap-1.5">
             <input
               type="text"
               value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value)}
+              onChange={(e) => {
+                setJoinCode(e.target.value);
+                setGroupPreview(null);
+              }}
               placeholder="Invite code (GRP-...)"
-              className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
             />
-            <input
-              type="text"
-              value={joinHandle}
-              onChange={(e) => setJoinHandle(e.target.value)}
-              placeholder={`Handle (${selfIdentity.handle})`}
-              className="rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
-            />
+            <button
+              type="button"
+              disabled={!joinCode.trim() || previewingGroup}
+              onClick={() => void handlePreviewByCode()}
+              className="shrink-0 cursor-pointer rounded-xl border border-white/15 bg-white/[0.07] px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-200 hover:bg-white/[0.14] disabled:opacity-40"
+            >
+              {previewingGroup ? 'Checking…' : 'Preview'}
+            </button>
           </div>
+          {groupPreview && (
+            <div className="rounded-xl border border-white/10 bg-black/25 p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[11.5px] font-bold text-white">
+                  {groupPreview.group.name}
+                </span>
+                <span
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-bold',
+                    groupPreview.group.visibility === 'public'
+                      ? 'bg-emerald-400/15 text-emerald-300'
+                      : 'bg-slate-400/15 text-slate-300',
+                  )}
+                >
+                  {groupPreview.group.visibility === 'public' ? <Globe size={9} /> : <Lock size={9} />}
+                  <span>{groupPreview.group.visibility === 'public' ? 'Public' : 'Private'}</span>
+                </span>
+              </div>
+              {groupPreview.group.description && (
+                <p className="text-[10.5px] text-slate-300">{groupPreview.group.description}</p>
+              )}
+              <p className="font-mono-axiom text-[9.5px] text-slate-400">
+                {groupPreview.memberCount} members
+              </p>
+              {groupPreview.locked ? (
+                <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[10px] text-slate-300">
+                  <Lock size={11} className="shrink-0 text-amber-300" />
+                  <span>Private group — only approved members can view messages. Request to join below.</span>
+                </div>
+              ) : (
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-white/10 bg-black/25 p-2">
+                  <p className="text-[9.5px] font-semibold uppercase tracking-wider text-emerald-300/80">
+                    Public Preview ({groupPreview.messages.length} recent messages)
+                  </p>
+                  {groupPreview.messages.length === 0 ? (
+                    <p className="text-[10px] text-slate-400">No messages yet.</p>
+                  ) : (
+                    groupPreview.messages.slice(-6).map((m) => (
+                      <div key={m.id} className="text-[10px] leading-snug text-slate-200">
+                        <span className="font-semibold text-sky-300">{m.senderHandle}:</span>{' '}
+                        <span className="text-slate-300">{m.body.slice(0, 140)}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          <input
+            type="text"
+            value={joinHandle}
+            onChange={(e) => setJoinHandle(e.target.value)}
+            placeholder={`Handle (${selfIdentity.handle})`}
+            className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10 focus:outline-none"
+          />
           <input
             type="text"
             value={joinIntro}
@@ -1538,6 +1632,44 @@ export function GroupWorkspace({
               </div>
             </div>
           )}
+
+          {/* Visibility Picker: Private vs Public */}
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setNewVisibility('private')}
+              className={cn(
+                'flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2 text-left transition',
+                newVisibility === 'private'
+                  ? 'border-sky-400/60 bg-sky-400/12 text-white'
+                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]',
+              )}
+            >
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold">
+                <Lock size={10} /> Private
+              </span>
+              <span className="text-[9.5px] leading-snug text-slate-400">
+                Only members can see messages. Outsiders see description &amp; Request to Join.
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setNewVisibility('public')}
+              className={cn(
+                'flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2 text-left transition',
+                newVisibility === 'public'
+                  ? 'border-emerald-400/60 bg-emerald-400/12 text-white'
+                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]',
+              )}
+            >
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold">
+                <Globe size={10} /> Public
+              </span>
+              <span className="text-[9.5px] leading-snug text-slate-400">
+                Anyone can read messages &amp; see who wrote what. Join to post.
+              </span>
+            </button>
+          </div>
 
           <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-300">
             <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -1674,6 +1806,22 @@ export function GroupWorkspace({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <h3 className="truncate text-xs font-bold text-[var(--text-primary)]">{activeGroup.name}</h3>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold',
+                      groupVisibility === 'public'
+                        ? 'bg-emerald-400/15 text-emerald-300'
+                        : 'bg-white/[0.08] text-slate-300',
+                    )}
+                    title={
+                      groupVisibility === 'public'
+                        ? 'Public group: anyone can read messages'
+                        : 'Private group: only members can read messages'
+                    }
+                  >
+                    {groupVisibility === 'public' ? <Globe size={9} /> : <Lock size={9} />}
+                    <span>{groupVisibility === 'public' ? 'Public' : 'Private'}</span>
+                  </span>
                   {isOwner ? (
                     <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
                       <Crown size={9} /> Owner
@@ -1788,7 +1936,37 @@ export function GroupWorkspace({
           </div>
 
           {/* CHAT VIEW */}
-          {subView === 'chat' && (
+          {subView === 'chat' && isPrivateLocked && (
+            <div
+              data-testid="private-group-locked-gate"
+              className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[var(--surface-card)]/90 p-6 text-center"
+            >
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] text-amber-300">
+                <Lock size={20} />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-white">{activeGroup.name}</h4>
+                <p className="text-[11px] text-slate-300">
+                  {activeGroup.description || 'This is a private group. Only approved members can view messages and discussions.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setJoinCode(activeGroup.inviteCode);
+                  setJoinOpen(true);
+                  setCreateOpen(false);
+                }}
+                className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-1.5 text-[11px] font-bold text-slate-950 transition hover:brightness-110"
+                style={{ background: `linear-gradient(135deg, ${theme.accentHex}, ${theme.secondaryHex})` }}
+              >
+                <UserPlus size={12} />
+                <span>Request to Join</span>
+              </button>
+            </div>
+          )}
+
+          {subView === 'chat' && !isPrivateLocked && (
             <div className="space-y-2">
               {/* 50+ Scaling Toolbar: Search, Filter Pills & Expand/Collapse All */}
               <div className="space-y-1.5 rounded-xl border border-white/[0.06] bg-[var(--surface-card)]/80 p-2">
@@ -2893,7 +3071,30 @@ export function GroupWorkspace({
                 </div>
               )}
 
-              {/* Message input row with universal File/Image attach & Ctrl+V paste */}
+              {/* Message input row with universal File/Image attach & Ctrl+V paste (or Read-Only bar for non-members in Public groups) */}
+              {isPublicReadOnly ? (
+                <div
+                  data-testid="public-group-readonly-bar"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5 text-[10.5px] text-emerald-100">
+                    <Globe size={12} className="shrink-0 text-emerald-300" />
+                    <span className="truncate">Public group · read-only preview. Join to post messages.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJoinCode(activeGroup.inviteCode);
+                      setJoinOpen(true);
+                      setCreateOpen(false);
+                    }}
+                    className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-[10.5px] font-bold text-slate-950"
+                    style={{ background: theme.accentHex }}
+                  >
+                    Request to Join
+                  </button>
+                </div>
+              ) : (
               <div className="flex items-end gap-1.5">
                 <input
                   ref={chatImageInputRef}
@@ -2955,6 +3156,7 @@ export function GroupWorkspace({
                   <span>Send</span>
                 </button>
               </div>
+              )}
             </div>
           )}
 
@@ -3532,7 +3734,47 @@ export function GroupWorkspace({
                 placeholder="Description"
                 className="w-full rounded-xl bg-[var(--surface-card)] px-2.5 py-1.5 text-[11px] text-white border border-white/10"
               />
-              <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-300">
+              {/* Visibility Picker: Private vs Public */}
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              disabled={!isAdmin}
+              onClick={() => setEditVisibility('private')}
+              className={cn(
+                'flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2 text-left transition disabled:cursor-not-allowed disabled:opacity-60',
+                editVisibility === 'private'
+                  ? 'border-sky-400/60 bg-sky-400/12 text-white'
+                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]',
+              )}
+            >
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold">
+                <Lock size={10} /> Private
+              </span>
+              <span className="text-[9.5px] leading-snug text-slate-400">
+                Only members can see messages. Outsiders see description &amp; Request to Join.
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={!isAdmin}
+              onClick={() => setEditVisibility('public')}
+              className={cn(
+                'flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2 text-left transition disabled:cursor-not-allowed disabled:opacity-60',
+                editVisibility === 'public'
+                  ? 'border-emerald-400/60 bg-emerald-400/12 text-white'
+                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]',
+              )}
+            >
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold">
+                <Globe size={10} /> Public
+              </span>
+              <span className="text-[9.5px] leading-snug text-slate-400">
+                Anyone can read messages &amp; see who wrote what. Join to post.
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-300">
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
                   <input
                     type="checkbox"
@@ -3623,6 +3865,7 @@ export function GroupWorkspace({
                           name: editName.trim(),
                           topic: editTopic.trim(),
                           description: editDesc.trim(),
+                          visibility: editVisibility,
                           requireJoinApproval: editRequireApproval,
                           allowAgentDiscussion: editAllowAgentDiscussion,
                           maxAgentTurns: editMaxAgentTurns,

@@ -88,6 +88,7 @@ const sampleGroup: ChatGroup = {
   description: 'Telegram-style engineering room',
   inviteCode: 'GRP-TEST01',
   ownerActorId: self.actorId,
+  visibility: 'private',
   requireJoinApproval: true,
   allowAgentDiscussion: true,
   maxAgentTurns: 4,
@@ -842,5 +843,102 @@ describe('ModeBar placement & GroupWorkspace interactions', () => {
     expect(
       view!.container.querySelector('[data-testid="group-msg-tab-gmsg_s1_a"]'),
     ).toBeTruthy();
+  });
+
+  it('locks private group messages for non-members and shows read-only preview for public groups', async () => {
+    const privateNonMemberGroup: ChatGroup = {
+      ...sampleGroup,
+      id: 'grp_priv_locked',
+      name: 'Secret Ops',
+      description: 'Members only room',
+      ownerActorId: bobContact.actorId,
+      visibility: 'private',
+      members: [],
+    };
+    const publicNonMemberGroup: ChatGroup = {
+      ...sampleGroup,
+      id: 'grp_pub_open',
+      name: 'Open Community',
+      description: 'Public read-only lounge',
+      ownerActorId: bobContact.actorId,
+      visibility: 'public',
+      members: [
+        {
+          actorId: bobContact.actorId,
+          handle: bobContact.handle,
+          displayName: bobContact.displayName,
+          kind: 'human',
+          role: 'owner',
+          muted: false,
+          joinedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    const getGroupSpy = vi.spyOn(daemonApi, 'getGroup');
+    getGroupSpy.mockResolvedValueOnce({
+      group: privateNonMemberGroup,
+      messages: [],
+      joinRequests: [],
+      discussionRunning: false,
+    });
+
+    let view: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(
+        <GroupWorkspace
+          groups={[privateNonMemberGroup]}
+          selfIdentity={self}
+          contacts={[bobContact, agentBot]}
+          localAgents={[agentBot]}
+          runs={[]}
+          discussionByGroup={{}}
+          onGroupsChanged={() => {}}
+        />,
+      );
+    });
+
+    expect(view!.container.querySelector('[data-testid="private-group-locked-gate"]')).toBeTruthy();
+    expect(view!.container.textContent).toContain('Members only room');
+    expect(view!.container.textContent).toContain('Request to Join');
+
+    getGroupSpy.mockResolvedValueOnce({
+      group: publicNonMemberGroup,
+      messages: [
+        {
+          id: 'gmsg_pub_1',
+          groupId: publicNonMemberGroup.id,
+          senderActorId: bobContact.actorId,
+          senderHandle: bobContact.handle,
+          senderDisplayName: bobContact.displayName,
+          senderKind: 'human',
+          body: 'Welcome to the public community!',
+          kind: 'chat',
+          pinned: false,
+          createdAt: '2026-01-01T10:00:00.000Z',
+        },
+      ],
+      joinRequests: [],
+      discussionRunning: false,
+    });
+
+    let pubView: ReturnType<typeof render>;
+    await act(async () => {
+      pubView = render(
+        <GroupWorkspace
+          groups={[publicNonMemberGroup]}
+          selfIdentity={self}
+          contacts={[bobContact, agentBot]}
+          localAgents={[agentBot]}
+          runs={[]}
+          discussionByGroup={{}}
+          onGroupsChanged={() => {}}
+        />,
+      );
+    });
+
+    expect(pubView!.container.querySelector('[data-testid="private-group-locked-gate"]')).toBeNull();
+    expect(pubView!.container.querySelector('[data-testid="public-group-readonly-bar"]')).toBeTruthy();
+    expect(pubView!.container.textContent).toContain('Welcome to the public community!');
   });
 });
