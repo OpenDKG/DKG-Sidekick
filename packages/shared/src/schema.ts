@@ -364,6 +364,9 @@ export const GroupMessageSchema = z.object({
 });
 export type GroupMessage = z.infer<typeof GroupMessageSchema>;
 
+export const GroupVisibilitySchema = z.enum(['private', 'public']);
+export type GroupVisibility = z.infer<typeof GroupVisibilitySchema>;
+
 export const ChatGroupSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(80),
@@ -371,6 +374,7 @@ export const ChatGroupSchema = z.object({
   topic: z.string().max(240).optional(),
   avatarUrl: z.string().max(180_000).optional(),
   ownerActorId: z.string().min(1),
+  visibility: GroupVisibilitySchema.default('private'),
   requireJoinApproval: z.boolean().default(true),
   allowAgentDiscussion: z.boolean().default(true),
   maxAgentTurns: z.number().int().min(1).max(6).default(3),

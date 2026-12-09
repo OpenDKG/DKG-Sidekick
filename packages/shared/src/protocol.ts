@@ -11,6 +11,7 @@ import {
   GroupJoinRequestSchema,
   GroupMessageSchema,
   GroupReportReasonSchema,
+  GroupVisibilitySchema,
   HandoffRunSchema,
   ItemStatusSchema,
   RecipientRefSchema,
@@ -713,6 +714,7 @@ export const CreateGroupRequestSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(240).optional(),
   topic: z.string().trim().max(240).optional(),
+  visibility: GroupVisibilitySchema.optional(),
   requireJoinApproval: z.boolean().optional(),
   allowAgentDiscussion: z.boolean().optional(),
   maxAgentTurns: z.number().int().min(1).max(6).optional(),
@@ -735,6 +737,7 @@ export const UpdateGroupRequestSchema = z.object({
     )
     .nullable()
     .optional(),
+  visibility: GroupVisibilitySchema.optional(),
   requireJoinApproval: z.boolean().optional(),
   allowAgentDiscussion: z.boolean().optional(),
   maxAgentTurns: z.number().int().min(1).max(6).optional(),

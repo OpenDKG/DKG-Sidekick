@@ -2067,7 +2067,48 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       // Groups, Roles, Join Requests & Multi-Agent Discussions
       // -----------------------------------------------------------------------
       if (method === 'GET' && pathname === '/api/groups') {
-        sendJson(res, 200, { groups: store.listGroups() });
+        const selfId = store.getSelfIdentity().actorId;
+        const groups = store.listGroups().map((g) => {
+          const isMember =
+            g.ownerActorId === selfId || g.members.some((m) => m.actorId === selfId);
+          if ((g.visibility ?? 'private') === 'private' && !isMember) {
+            return {
+              ...g,
+              members: [],
+              pinnedMessageId: undefined,
+              pendingJoinRequestsCount: 0,
+            };
+          }
+          return g;
+        });
+        sendJson(res, 200, { groups });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/groups/preview') {
+        const code = url.searchParams.get('inviteCode')?.trim() ?? '';
+        if (!code) throw new HttpError(400, 'inviteCode query parameter is required');
+        const group = store.findGroupByInviteCode(code);
+        if (!group) throw new HttpError(404, `No group found for invite code ${code}`);
+        const selfId = store.getSelfIdentity().actorId;
+        const isMember =
+          group.ownerActorId === selfId || group.members.some((m) => m.actorId === selfId);
+        const isPrivateLocked = (group.visibility ?? 'private') === 'private' && !isMember;
+        sendJson(res, 200, {
+          group: isPrivateLocked
+            ? {
+                ...group,
+                members: [],
+                pinnedMessageId: undefined,
+                pendingJoinRequestsCount: 0,
+              }
+            : group,
+          memberCount: group.members.length,
+          messages: isPrivateLocked ? [] : store.listGroupMessages(group.id, 60),
+          isMember,
+          locked: isPrivateLocked,
+          readOnly: !isMember,
+        });
         return;
       }
 
@@ -2334,7 +2375,20 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       if (groupMessagesMatch) {
         const groupId = decodeURIComponent(groupMessagesMatch[1]);
         if (method === 'GET') {
-          if (!store.getGroupById(groupId)) throw new HttpError(404, `Group ${groupId} not found`);
+          const group = store.getGroupById(groupId);
+          if (!group) throw new HttpError(404, `Group ${groupId} not found`);
+          const selfId = store.getSelfIdentity().actorId;
+          const isMember =
+            group.ownerActorId === selfId || group.members.some((m) => m.actorId === selfId);
+          if ((group.visibility ?? 'private') === 'private' && !isMember) {
+            sendJson(res, 403, {
+              error: 'This is a private group. Request to join to view messages.',
+              code: 'PRIVATE_GROUP_LOCKED',
+              visibility: 'private',
+              isMember: false,
+            });
+            return;
+          }
           const limitParam = Number.parseInt(url.searchParams.get('limit') ?? '100', 10);
           const limit = Math.max(
             1,
@@ -2344,7 +2398,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
           const fetched = store.listGroupMessages(groupId, limit + 1, before);
           const hasMore = fetched.length > limit;
           const messages = hasMore ? fetched.slice(fetched.length - limit) : fetched;
-          sendJson(res, 200, { messages, hasMore });
+          sendJson(res, 200, { messages, hasMore, readOnly: !isMember });
           return;
         }
         if (method === 'POST') {
@@ -2636,11 +2690,26 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         if (method === 'GET') {
           const group = store.getGroupById(groupId);
           if (!group) throw new HttpError(404, `Group ${groupId} not found`);
+          const selfId = store.getSelfIdentity().actorId;
+          const isMember =
+            group.ownerActorId === selfId || group.members.some((m) => m.actorId === selfId);
+          const isPrivateLocked = (group.visibility ?? 'private') === 'private' && !isMember;
           sendJson(res, 200, {
-            group,
-            messages: store.listGroupMessages(groupId, 120),
-            joinRequests: store.listGroupJoinRequests(groupId),
-            discussionRunning: groupDiscussion.isRunning(groupId),
+            group: isPrivateLocked
+              ? {
+                  ...group,
+                  members: [],
+                  pinnedMessageId: undefined,
+                  pendingJoinRequestsCount: 0,
+                }
+              : group,
+            memberCount: group.members.length,
+            messages: isPrivateLocked ? [] : store.listGroupMessages(groupId, 120),
+            joinRequests: isMember ? store.listGroupJoinRequests(groupId) : [],
+            discussionRunning: isPrivateLocked ? false : groupDiscussion.isRunning(groupId),
+            isMember,
+            locked: isPrivateLocked,
+            readOnly: !isMember,
           });
           return;
         }

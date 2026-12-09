@@ -762,6 +762,7 @@ export class DaemonStore {
         topic TEXT,
         avatar_url TEXT,
         owner_actor_id TEXT NOT NULL,
+        visibility TEXT NOT NULL DEFAULT 'private',
         require_join_approval INTEGER NOT NULL DEFAULT 1,
         allow_agent_discussion INTEGER NOT NULL DEFAULT 1,
         max_agent_turns INTEGER NOT NULL DEFAULT 3,
@@ -989,6 +990,9 @@ export class DaemonStore {
     }
     if (!groupCols.some((c) => String(c.name) === 'avatar_url')) {
       this.db.exec(`ALTER TABLE chat_groups ADD COLUMN avatar_url TEXT;`);
+    }
+    if (!groupCols.some((c) => String(c.name) === 'visibility')) {
+      this.db.exec(`ALTER TABLE chat_groups ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private';`);
     }
     const groupMsgCols = this.db.prepare(`PRAGMA table_info(group_messages)`).all() as RawRow[];
     if (!groupMsgCols.some((c) => String(c.name) === 'image_url')) {
@@ -2508,6 +2512,7 @@ export class DaemonStore {
         ? { avatarUrl: row.avatar_url }
         : {}),
       ownerActorId: String(row.owner_actor_id),
+      visibility: row.visibility === 'public' ? 'public' : 'private',
       requireJoinApproval: Number(row.require_join_approval ?? 1) === 1,
       allowAgentDiscussion: Number(row.allow_agent_discussion ?? 1) === 1,
       maxAgentTurns: Number(row.max_agent_turns ?? 3),
@@ -2691,8 +2696,8 @@ export class DaemonStore {
     this.db
       .prepare(
         `INSERT INTO chat_groups
-         (id, name, description, topic, owner_actor_id, require_join_approval, allow_agent_discussion, max_agent_turns, slow_mode_seconds, max_members, invite_code, banned_ids_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+         (id, name, description, topic, owner_actor_id, visibility, require_join_approval, allow_agent_discussion, max_agent_turns, slow_mode_seconds, max_members, invite_code, banned_ids_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
       )
       .run(
         id,
@@ -2700,6 +2705,7 @@ export class DaemonStore {
         input.description?.trim() || null,
         input.topic?.trim() || null,
         ownerActor.actorId,
+        input.visibility === 'public' ? 'public' : 'private',
         input.requireJoinApproval === false ? 0 : 1,
         input.allowAgentDiscussion === false ? 0 : 1,
         input.maxAgentTurns ?? 3,
@@ -2766,7 +2772,7 @@ export class DaemonStore {
     this.db
       .prepare(
         `UPDATE chat_groups
-         SET name = ?, description = ?, topic = ?, avatar_url = ?, require_join_approval = ?, allow_agent_discussion = ?, max_agent_turns = ?, slow_mode_seconds = ?, max_members = ?, updated_at = ?
+         SET name = ?, description = ?, topic = ?, avatar_url = ?, visibility = ?, require_join_approval = ?, allow_agent_discussion = ?, max_agent_turns = ?, slow_mode_seconds = ?, max_members = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -2776,6 +2782,11 @@ export class DaemonStore {
           : existing.description ?? null,
         patch.topic !== undefined ? patch.topic.trim() || null : existing.topic ?? null,
         nextAvatarUrl,
+        patch.visibility !== undefined
+          ? patch.visibility === 'public'
+            ? 'public'
+            : 'private'
+          : existing.visibility ?? 'private',
         patch.requireJoinApproval !== undefined
           ? patch.requireJoinApproval
             ? 1
