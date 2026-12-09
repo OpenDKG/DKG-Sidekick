@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import {
   ActorIdentitySchema,
   AddContactRequestSchema,
@@ -451,6 +451,11 @@ export class DaemonStore {
   public readonly db: DatabaseSync;
   public readonly dbPath: string;
   private readonly vault: LocalSecretVault;
+  /**
+   * Prepared statements reused across calls (#243). Only hot paths use it (the reminder
+   * scheduler, group reads and group message writes); other call sites still prepare per call.
+   */
+  private readonly stmtCache = new Map<string, StatementSync>();
 
   constructor(dataDirOrMemory: string) {
     this.vault = new LocalSecretVault(dataDirOrMemory);
@@ -481,6 +486,7 @@ export class DaemonStore {
         // The database handle may not have opened before the corruption was detected.
       }
 
+      this.stmtCache.clear();
       const backupPath = this.quarantineCorruptDatabaseFiles();
       const reason = err instanceof Error ? err.message : String(err);
       console.warn(
@@ -536,6 +542,7 @@ export class DaemonStore {
   }
 
   public close(): void {
+    this.stmtCache.clear();
     this.db.close();
   }
 
@@ -2457,14 +2464,24 @@ export class DaemonStore {
   // Groups, Roles, Join Requests & Multi-Agent Discussions
   // -------------------------------------------------------------------------
 
+  /** Returns a cached prepared statement for `sql` (compiled once per store). */
+  private stmt(sql: string): StatementSync {
+    let statement = this.stmtCache.get(sql);
+    if (!statement) {
+      statement = this.db.prepare(sql);
+      this.stmtCache.set(sql, statement);
+    }
+    return statement;
+  }
+
   private groupErr(status: number, code: string, message: string): Error {
     return Object.assign(new Error(message), { name: 'GroupError', status, code });
   }
 
   private hydrateGroupRow(row: RawRow): ChatGroup {
     const groupId = String(row.id);
-    const memberRows = this.db
-      .prepare(`SELECT * FROM group_members WHERE group_id = ? ORDER BY joined_at ASC`)
+    const memberRows = this
+      .stmt(`SELECT * FROM group_members WHERE group_id = ? ORDER BY joined_at ASC`)
       .all(groupId) as RawRow[];
     const members: GroupMember[] = memberRows.map((m) =>
       GroupMemberSchema.parse({
@@ -2479,20 +2496,17 @@ export class DaemonStore {
       }),
     );
 
-    const pendingRow = this.db
-      .prepare(
-        `SELECT COUNT(*) AS cnt FROM group_join_requests WHERE group_id = ? AND status = 'pending'`,
-      )
+    const pendingRow = this.stmt(
+      `SELECT COUNT(*) AS cnt FROM group_join_requests WHERE group_id = ? AND status = 'pending'`,
+    )
       .get(groupId) as RawRow | undefined;
-    const msgMetaRow = this.db
-      .prepare(
-        `SELECT COUNT(*) AS cnt, MAX(created_at) AS last_at FROM group_messages WHERE group_id = ?`,
-      )
+    const msgMetaRow = this.stmt(
+      `SELECT COUNT(*) AS cnt, MAX(created_at) AS last_at FROM group_messages WHERE group_id = ?`,
+    )
       .get(groupId) as RawRow | undefined;
-    const reportRow = this.db
-      .prepare(
-        `SELECT COUNT(*) AS cnt FROM group_reports WHERE group_id = ? AND status = 'open'`,
-      )
+    const reportRow = this.stmt(
+      `SELECT COUNT(*) AS cnt FROM group_reports WHERE group_id = ? AND status = 'open'`,
+    )
       .get(groupId) as RawRow | undefined;
 
     let bannedActorIds: string[] = [];
@@ -2660,16 +2674,14 @@ export class DaemonStore {
   }
 
   public listGroups(): ChatGroup[] {
-    const rows = this.db
-      .prepare(`SELECT * FROM chat_groups ORDER BY updated_at DESC, created_at DESC`)
+    const rows = this
+      .stmt(`SELECT * FROM chat_groups ORDER BY updated_at DESC, created_at DESC`)
       .all() as RawRow[];
     return rows.map((r) => this.hydrateGroupRow(r));
   }
 
   public getGroupById(groupId: string): ChatGroup | undefined {
-    const row = this.db
-      .prepare(`SELECT * FROM chat_groups WHERE id = ?`)
-      .get(groupId) as RawRow | undefined;
+    const row = this.stmt(`SELECT * FROM chat_groups WHERE id = ?`).get(groupId) as RawRow | undefined;
     return row ? this.hydrateGroupRow(row) : undefined;
   }
 
@@ -3200,27 +3212,36 @@ export class DaemonStore {
     const safeLimit = Math.max(1, Math.min(limit, 500));
     const before = beforeIso?.trim();
     const rows = before
-      ? (this.db
-          .prepare(
-            `SELECT * FROM (
-               SELECT * FROM group_messages WHERE group_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT ?
-             ) ORDER BY created_at ASC`,
-          )
-          .all(groupId, before, safeLimit) as RawRow[])
-      : (this.db
-          .prepare(
-            `SELECT * FROM (
-               SELECT * FROM group_messages WHERE group_id = ? ORDER BY created_at DESC LIMIT ?
-             ) ORDER BY created_at ASC`,
-          )
-          .all(groupId, safeLimit) as RawRow[]);
+      ? (this.stmt(
+          `SELECT * FROM (
+             SELECT * FROM group_messages WHERE group_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT ?
+           ) ORDER BY created_at ASC`,
+        ).all(groupId, before, safeLimit) as RawRow[])
+      : (this.stmt(
+          `SELECT * FROM (
+             SELECT * FROM group_messages WHERE group_id = ? ORDER BY created_at DESC LIMIT ?
+           ) ORDER BY created_at ASC`,
+        ).all(groupId, safeLimit) as RawRow[]);
+    return rows.map((r) => this.mapGroupMessageRow(r));
+  }
+
+  /**
+   * Messages created at or after `sinceIso` (oldest first). Inclusive, so a caller that records
+   * a baseline must also remember the ids it already saw at that instant (#243).
+   */
+  public listGroupMessagesSince(groupId: string, sinceIso: string, limit = 100): GroupMessage[] {
+    const safeLimit = Math.max(1, Math.min(limit, 500));
+    const rows = this.stmt(
+      `SELECT * FROM group_messages WHERE group_id = ? AND created_at >= ? ORDER BY created_at ASC LIMIT ?`,
+    ).all(groupId, sinceIso, safeLimit) as RawRow[];
     return rows.map((r) => this.mapGroupMessageRow(r));
   }
 
   public getGroupMessageById(groupId: string, messageId: string): GroupMessage | undefined {
-    const row = this.db
-      .prepare(`SELECT * FROM group_messages WHERE id = ? AND group_id = ?`)
-      .get(messageId, groupId) as RawRow | undefined;
+    const row = this.stmt(`SELECT * FROM group_messages WHERE id = ? AND group_id = ?`).get(
+      messageId,
+      groupId,
+    ) as RawRow | undefined;
     return row ? this.mapGroupMessageRow(row) : undefined;
   }
 
@@ -3486,13 +3507,11 @@ export class DaemonStore {
     const id = `gmsg_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const now = nowIso();
     const kind = input.kind ?? 'chat';
-    this.db
-      .prepare(
-        `INSERT INTO group_messages
-         (id, group_id, sender_actor_id, sender_handle, sender_display_name, sender_kind, body, image_url, image_name, attachment_url, attachment_name, attachment_mime, attachment_size, kind, reply_to_message_id, handoff_item_id, pinned, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-      )
-      .run(
+    this.stmt(
+      `INSERT INTO group_messages
+       (id, group_id, sender_actor_id, sender_handle, sender_display_name, sender_kind, body, image_url, image_name, attachment_url, attachment_name, attachment_mime, attachment_size, kind, reply_to_message_id, handoff_item_id, pinned, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    ).run(
         id,
         groupId,
         input.senderActorId,
@@ -3511,8 +3530,8 @@ export class DaemonStore {
         input.handoffItemId ?? null,
         now,
       );
-    this.db.prepare(`UPDATE chat_groups SET updated_at = ? WHERE id = ?`).run(now, groupId);
-    const row = this.db.prepare(`SELECT * FROM group_messages WHERE id = ?`).get(id) as RawRow;
+    this.stmt(`UPDATE chat_groups SET updated_at = ? WHERE id = ?`).run(now, groupId);
+    const row = this.stmt(`SELECT * FROM group_messages WHERE id = ?`).get(id) as RawRow;
     return this.mapGroupMessageRow(row);
   }
 
@@ -4081,25 +4100,21 @@ export class DaemonStore {
   }
 
   public getDueReminders(referenceIso: string = nowIso()): WorkspaceItem[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM items
-         WHERE mode = 'reminder'
-           AND status = 'active'
-           AND due_at IS NOT NULL
-           AND due_at GLOB '????-??-??T??:??:??.???Z'
-           AND reminder_notified_at IS NULL
-           AND due_at <= ?
-         ORDER BY due_at ASC`,
-      )
-      .all(referenceIso) as RawRow[];
+    const rows = this.stmt(
+      `SELECT * FROM items
+       WHERE mode = 'reminder'
+         AND status = 'active'
+         AND due_at IS NOT NULL
+         AND due_at GLOB '????-??-??T??:??:??.???Z'
+         AND reminder_notified_at IS NULL
+         AND due_at <= ?
+       ORDER BY due_at ASC`,
+    ).all(referenceIso) as RawRow[];
     return rows.map(mapRowToItem);
   }
 
   public markReminderNotified(id: string, notifiedAt: string = nowIso()): void {
-    this.db
-      .prepare(`UPDATE items SET reminder_notified_at = ? WHERE id = ?`)
-      .run(notifiedAt, id);
+    this.stmt(`UPDATE items SET reminder_notified_at = ? WHERE id = ?`).run(notifiedAt, id);
   }
 
   public getInboxForActor(

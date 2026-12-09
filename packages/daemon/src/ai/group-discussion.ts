@@ -13,6 +13,10 @@ export interface GroupDiscussionOptions {
   broadcast: (event: DaemonWsEvent) => void;
   resolveAiApiKey: () => string | undefined;
   fetchFn?: FetchLike;
+  /** How often to look for a remote peer agent's reply (default 1500 ms). */
+  remoteReplyPollMs?: number;
+  /** How many polls before the remote agent's turn is skipped (default 8). */
+  remoteReplyMaxPolls?: number;
 }
 
 export interface TriggerGroupDiscussionInput {
@@ -140,26 +144,17 @@ export class GroupDiscussionOrchestrator {
         // wait briefly for their agent to post a reply before continuing the turn rotation.
         const isRemotePeerAgent =
           Boolean(agent.addedByActorId) && agent.addedByActorId !== selfActorId;
+        // The local daemon never writes a message as a remote agent (#243): on timeout the
+        // remote agent's turn is skipped. A reply is a message from agent.actorId that is newer
+        // than the newest message seen before waiting (by created_at, plus ids at that instant),
+        // so it works however many messages the group already holds.
         if (isRemotePeerAgent) {
-          const preCount = this.opts.store.listGroupMessages(groupId, 50).length;
-          let remoteReplied = false;
-          for (let waitStep = 0; waitStep < 8; waitStep += 1) {
-            if (controller.signal.aborted) break;
-            await new Promise((r) => setTimeout(r, 1500));
-            const latestMsgs = this.opts.store.listGroupMessages(groupId, 50);
-            if (latestMsgs.length > preCount) {
-              const newest = latestMsgs[latestMsgs.length - 1];
-              if (newest && newest.senderActorId === agent.actorId) {
-                lastMessageId = rootMsgId ?? newest.id;
-                lastSpeakerHandle = newest.senderHandle;
-                remoteReplied = true;
-                break;
-              }
-            }
+          const reply = await this.waitForRemoteReply(groupId, agent.actorId, controller.signal);
+          if (reply) {
+            lastMessageId = rootMsgId ?? reply.id;
+            lastSpeakerHandle = reply.senderHandle;
           }
-          if (remoteReplied || controller.signal.aborted) {
-            continue;
-          }
+          continue;
         }
 
         const history = this.opts.store.listGroupMessages(groupId, 24);
@@ -204,6 +199,7 @@ export class GroupDiscussionOrchestrator {
               ollamaModelOverride: settings.ollamaModel,
               apiKeyOverride: this.opts.resolveAiApiKey(),
               fetchFn: this.opts.fetchFn,
+              signal: controller.signal,
             },
           );
           replyText = assistRes.text.trim();
@@ -244,14 +240,40 @@ export class GroupDiscussionOrchestrator {
         }
       }
     } finally {
+      // Only the run that still owns the group reports it stopped; a run replaced by a newer
+      // one (or stopped via stop(), which already broadcast) must not clear the new run's state.
       if (this.activeControllers.get(groupId) === controller) {
         this.activeControllers.delete(groupId);
+        this.opts.broadcast({
+          type: 'group_discussion_state',
+          groupId,
+          running: false,
+        });
       }
-      this.opts.broadcast({
-        type: 'group_discussion_state',
-        groupId,
-        running: false,
-      });
     }
+  }
+
+  private async waitForRemoteReply(
+    groupId: string,
+    actorId: string,
+    signal: AbortSignal,
+  ): Promise<GroupMessage | undefined> {
+    const { store } = this.opts;
+    const pollMs = this.opts.remoteReplyPollMs ?? 1500;
+    const maxPolls = this.opts.remoteReplyMaxPolls ?? 8;
+    const baselineAt = store.listGroupMessages(groupId, 1)[0]?.createdAt ?? '';
+    const seenAtBaseline = new Set(
+      store.listGroupMessagesSince(groupId, baselineAt, 500).map((m) => m.id),
+    );
+    for (let poll = 0; poll < maxPolls; poll += 1) {
+      if (signal.aborted) return undefined;
+      await new Promise((r) => setTimeout(r, pollMs));
+      if (signal.aborted) return undefined;
+      const reply = store
+        .listGroupMessagesSince(groupId, baselineAt, 500)
+        .find((m) => !seenAtBaseline.has(m.id) && m.senderActorId === actorId);
+      if (reply) return reply;
+    }
+    return undefined;
   }
 }
