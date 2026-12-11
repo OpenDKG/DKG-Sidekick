@@ -19,18 +19,18 @@ const MODE_OPTIONS: Array<{
 }> = [
   {
     id: 'cloud-relay',
-    title: 'OpenDKG Cloud Relay (Recommended)',
-    subtitle: 'Instant E2EE sync & Safety Shield via Cloudflare — zero local node setup.',
+    title: 'Automatic Sync (Recommended)',
+    subtitle: 'Fast, private sync and built-in safety checks — works right away with zero setup.',
   },
   {
     id: 'byo-remote',
-    title: 'Remote DKG Node (BYO)',
-    subtitle: 'Connect to your own self-hosted OriginTrail DKG v10 HTTPS endpoint.',
+    title: 'Connect Your Own Server',
+    subtitle: 'Link to your team’s own self-hosted server address.',
   },
   {
     id: 'local-node',
-    title: 'Local DKG V10 Node (Advanced)',
-    subtitle: 'Run a full local OriginTrail DKG node on this machine.',
+    title: 'Run Locally on This Computer (Advanced)',
+    subtitle: 'Run the full sync service directly on your own machine.',
   },
 ];
 

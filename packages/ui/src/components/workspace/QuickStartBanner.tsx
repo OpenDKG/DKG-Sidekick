@@ -22,7 +22,7 @@ export interface QuickStartBannerProps {
 export function QuickStartBanner({
   accentHex,
   hasHandle,
-  relayLabel = 'Protected · E2EE Synced',
+  relayLabel = 'Private & Safe',
   onWriteNote,
   onConnectAi,
   onClaimHandle,
@@ -74,7 +74,7 @@ export function QuickStartBanner({
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-snug text-slate-300/90">
-              Notes, encrypted chats &amp; AI assistants — ready instantly via OpenDKG Relay with zero local setup.
+              Quick notes, reminders, team chats, and AI helpers — all in one easy floating box, ready to use right away.
             </p>
           </div>
         </div>
