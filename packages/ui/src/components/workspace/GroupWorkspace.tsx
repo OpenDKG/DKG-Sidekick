@@ -70,6 +70,7 @@ import type {
 import { daemonApi } from '../../lib/api';
 import { groupMessagesIntoSessions, type ChatSessionCluster } from '../../lib/chatSessions';
 import { useResolvedModeTheme } from '../../lib/customizationContext';
+import { joinOpenDkgP2pRoom, type P2pRoomHandle } from '../../lib/p2pMesh';
 import { writeTauriClipboardText } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
 
@@ -357,6 +358,8 @@ export function GroupWorkspace({
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [, setP2pPeerCount] = useState(0);
+  const p2pRoomRef = useRef<P2pRoomHandle | null>(null);
 
   // Create group form
   const [newName, setNewName] = useState('');
@@ -639,6 +642,54 @@ export function GroupWorkspace({
     setReportingMsgId(null);
     void loadGroupDetail(activeGroup.id);
   }, [activeGroup?.id, wsEventTick, loadGroupDetail]);
+
+  // Direct WebRTC P2P realtime room (zero Cloudflare Worker quota for live messages)
+  useEffect(() => {
+    if (!activeGroup?.id) {
+      p2pRoomRef.current?.leave();
+      p2pRoomRef.current = null;
+      setP2pPeerCount(0);
+      return;
+    }
+    const handle = joinOpenDkgP2pRoom({
+      roomId: activeGroup.id,
+      onPeersChange: (peers) => setP2pPeerCount(peers.length),
+      onChat: (msg) => {
+        if (msg.roomId !== activeGroup.id) return;
+        setMessages((prev) => {
+          if (
+            prev.some(
+              (m) =>
+                m.id === msg.id ||
+                (m.body === msg.body &&
+                  Math.abs(Date.parse(m.createdAt) - Date.parse(msg.createdAt)) < 3000),
+            )
+          ) {
+            return prev;
+          }
+          const incoming: GroupMessage = {
+            id: msg.id,
+            groupId: activeGroup.id,
+            senderActorId: msg.senderId,
+            senderHandle: msg.senderHandle,
+            senderDisplayName: msg.senderName,
+            senderKind: msg.senderKind === 'system' ? 'human' : msg.senderKind,
+            body: msg.body,
+            createdAt: msg.createdAt,
+            kind: msg.kind === 'handoff' ? 'handoff' : 'chat',
+            pinned: false,
+            reactions: {},
+          };
+          return [...prev, incoming];
+        });
+      },
+    });
+    p2pRoomRef.current = handle;
+    return () => {
+      handle.leave();
+      if (p2pRoomRef.current === handle) p2pRoomRef.current = null;
+    };
+  }, [activeGroup?.id]);
 
   const myMember = useMemo(
     () => activeGroup?.members.find((m) => m.actorId === selfIdentity.actorId) ?? null,
@@ -1112,6 +1163,16 @@ export function GroupWorkspace({
       setMessages((prev) =>
         prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message],
       );
+      p2pRoomRef.current?.sendChat({
+        id: res.message.id,
+        roomId: activeGroup.id,
+        senderId: selfIdentity.actorId,
+        senderName: selfIdentity.displayName || selfIdentity.handle,
+        senderHandle: selfIdentity.handle,
+        senderKind: selfIdentity.kind,
+        body: res.message.body,
+        createdAt: res.message.createdAt,
+      });
       await onGroupsChanged();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to send message');

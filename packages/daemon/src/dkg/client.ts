@@ -124,8 +124,12 @@ export function buildWorkspaceItemJsonLd(item: WorkspaceItem): Record<string, un
 /** The literal default in config.ts; treated as "not configured" so installs get a unique graph. */
 const LEGACY_DEFAULT_CONTEXT_GRAPH_ID = 'dkg-mini-team';
 const PROBE_TIMEOUT_MS = 2_500;
-/** A probe result younger than this is reused by every caller. */
+/** A probe result younger than this is reused by every caller (local node). */
 const PROBE_REUSE_MS = 2_000;
+/** Cloud Relay probe cache (5 min) so background ticks never burn Cloudflare free quota. */
+const CLOUD_RELAY_PROBE_REUSE_MS = 300_000;
+/** Cloud Relay offline-mailbox fallback poll interval (5 min; live traffic uses WebRTC P2P). */
+const CLOUD_RELAY_POLL_MS = 300_000;
 /** Minimum spacing between probes while the node is unreachable (#131). */
 const OFFLINE_PROBE_SPACING_MS = 10_000;
 const WRITE_TIMEOUT_MS = 15_000;
@@ -401,12 +405,22 @@ export class DkgBridge {
   // Lifecycle
   // ---------------------------------------------------------------------------
 
+  private lastCloudPollAt = 0;
+
   public startPolling(intervalMs = this.config.dkgPollMs): void {
     if (this.pollTimer) return;
     this.pollTimer = setInterval(() => {
+      if (!this.isLocalNode()) {
+        const hasPendingOutbound = this.store.countSyncQueue() > 0;
+        if (!hasPendingOutbound && Date.now() - this.lastCloudPollAt < CLOUD_RELAY_POLL_MS) {
+          return;
+        }
+        this.lastCloudPollAt = Date.now();
+      }
       void this.syncNow().catch(() => {});
     }, intervalMs);
     this.pollTimer.unref();
+    this.lastCloudPollAt = Date.now();
     void this.syncNow().catch(() => {});
   }
 
@@ -435,7 +449,8 @@ export class DkgBridge {
   public async checkStatus(options: { force?: boolean } = {}): Promise<DkgStatus> {
     if (this.statusInFlight) return this.statusInFlight;
     const age = Date.now() - this.lastProbeAt;
-    const spacing = this.lastProbe.reachable ? PROBE_REUSE_MS : OFFLINE_PROBE_SPACING_MS;
+    const reuseMs = this.isLocalNode() ? PROBE_REUSE_MS : CLOUD_RELAY_PROBE_REUSE_MS;
+    const spacing = this.lastProbe.reachable ? reuseMs : OFFLINE_PROBE_SPACING_MS;
     if (!options.force && this.lastProbeAt > 0 && age < spacing && this.lastProbeUrl === this.getApiUrl()) {
       // Same probe, but write/poll/queue state may have changed since it was taken.
       return this.publishStatus(this.composeStatus(this.lastStatus.checkedAt));
