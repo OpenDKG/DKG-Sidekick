@@ -83,6 +83,8 @@ function jsonResponse(
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
+      'x-frame-options': 'DENY',
+      'referrer-policy': 'no-referrer',
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
       'access-control-allow-headers': 'content-type, authorization, if-none-match',
@@ -126,11 +128,31 @@ function parseTtlSeconds(raw: string | undefined, fallback: number): number {
   return Math.min(Math.floor(parsed), 90 * 24 * 3600);
 }
 
+const WRITE_RATE_WINDOW_MS = 60_000;
+const WRITE_MAX_PER_IP_PER_MIN = 60;
+const writeRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
 function checkWriteAuth(request: Request, env: RelayWorkerEnv): boolean {
   const required = env.RELAY_WRITE_TOKEN?.trim();
-  if (!required) return true;
-  const auth = request.headers.get('authorization')?.trim() ?? '';
-  return auth === `Bearer ${required}`;
+  if (required) {
+    const auth = request.headers.get('authorization')?.trim() ?? '';
+    if (auth !== `Bearer ${required}`) return false;
+  }
+  const ip = request.headers.get('cf-connecting-ip') || 'anon';
+  const now = Date.now();
+  if (writeRateBuckets.size > 5000) {
+    for (const [k, v] of writeRateBuckets) {
+      if (v.resetAt <= now) writeRateBuckets.delete(k);
+    }
+  }
+  const bucket = writeRateBuckets.get(ip);
+  if (!bucket || bucket.resetAt <= now) {
+    writeRateBuckets.set(ip, { count: 1, resetAt: now + WRITE_RATE_WINDOW_MS });
+    return true;
+  }
+  if (bucket.count >= WRITE_MAX_PER_IP_PER_MIN) return false;
+  bucket.count += 1;
+  return true;
 }
 
 function normalizeSeverity(raw: unknown): 'low' | 'medium' | 'high' | 'critical' {
