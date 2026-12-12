@@ -22,11 +22,13 @@ Or download installers directly (`.exe` / `.msi`, `.dmg`, `.AppImage` / `.deb`) 
 
 ---
 
-## What's New in v1.5.5
+## What's New in v1.5.6
 
+- **Live ThreatBridge Shield & Hardened P2P Security:**
+  - Live **ThreatBridge / Blackbox Shield** (`relay.opendkg.org/v1/blackbox/ruleset`, 6-hour ETag cache) scans incoming WebRTC P2P group messages in <1ms and flags malicious URLs, IOCs, and unsafe MCP/skill packages inline.
+  - Encrypted P2P room signaling, anti-spoofing, per-peer flood rate limiting (`15 msg / 10s`), automatic outbound secret-leak redaction (`opd_`, `ghp_`, `sk-`, `PRIVATE KEY`), and per-IP write rate limiting (`60/min`) on `relay-worker`.
 - **Zero-Quota WebRTC P2P Realtime + 5-Minute Offline Mailbox:** Live group chat between DKG Sidekick and OpenDKG Workspace now runs directly peer-to-peer over WebRTC (`trystero` + free Cloudflare/Google STUN) with **zero server quota** and **no local DKG node required**. Background polling of `relay.opendkg.org` (Cloudflare D1) is reduced by **96.7%** (from 10s to a 5-minute offline-mailbox sync), comfortably supporting 1,000+ active users at \$0.
-- **Plain Everyday Labels (Zero Jargon):** Simplified mode headers, onboarding banners, and sync settings (`Automatic Sync`, `My Notes`, `Pinboard`, `Reminders`, `Checklists`, `Private Chat`, `Team Rooms`, `AI Tasks`) so anyone can start immediately.
-- **Adaptive Compact Composer:** The bottom input box is sleek and compact in `sidebar` mode and slightly trimmer in `expanded` mode to give your notes, plans, and chats more breathing room.
+- **Plain Everyday Labels & Adaptive Compact Composer:** Simplified mode headers, onboarding banners, and sync settings; bottom input box is sleek and compact in `sidebar` mode and slightly trimmer in `expanded` mode.
 - **1-Shot OpenDKG Workspace Installer:** Auto-detects Windows, macOS, or Linux in `Settings → Connections` to install or launch OpenDKG Workspace in one click.
 
 ---
@@ -89,10 +91,10 @@ Configure your local sidecar daemon, OriginTrail DKG V10 node, ToS-safe MCP harn
 
 ### Windows 10 / 11 (x64) — Recommended
 
-1. Download **`DKG.Sidekick_1.5.5_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/a-51-50/DKG-Sidekick/releases/latest).
+1. Download **`DKG.Sidekick_1.5.6_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/a-51-50/DKG-Sidekick/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash ".\DKG.Sidekick_1.5.5_x64-setup.exe" -Algorithm SHA256
+   Get-FileHash ".\DKG.Sidekick_1.5.6_x64-setup.exe" -Algorithm SHA256
    ```
 3. Run the installer. If Windows SmartScreen warns about an unknown publisher, click **More info → Run anyway** (builds are not yet code-signed).
 4. Launch **DKG Sidekick** from the Start menu.
