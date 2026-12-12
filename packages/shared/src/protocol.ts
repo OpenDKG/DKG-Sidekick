@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 import { z } from 'zod';
 import {
   ActorKindSchema,
@@ -121,7 +121,7 @@ export const OPENDKG_LINKS = {
   website: 'https://opendkg.org/',
   githubRepo: 'https://github.com/OpenDKG/DKG-Sidekick',
   githubOrg: 'https://github.com/OpenDKG',
-  donateUrl: 'https://opendkg.org/donate/',
+  donateUrl: 'https://opendkg.org/support/',
   ethAddress: '0xFac745f39D832BC6A7B6D7F306928aBDC2C6a8ED',
   license: 'GPL-3.0-or-later',
 } as const;

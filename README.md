@@ -1,6 +1,6 @@
-# DKG Sidekick
+﻿# DKG Sidekick
 
-**Your local-first floating desktop companion for humans, working memory, encrypted team groups, and AI agents — built with OriginTrail DKG V10 and Umanitek Agent Blackbox.**
+**Your local-first floating desktop companion for humans, working memory, encrypted team groups, and AI agents â€” built with OriginTrail DKG V10 and Umanitek Agent Blackbox.**
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![OpenDKG](https://img.shields.io/badge/OpenDKG-Independent%20Project-2dd4bf.svg)](https://opendkg.org/)
@@ -29,7 +29,7 @@ Or download installers directly (`.exe` / `.msi`, `.dmg`, `.AppImage` / `.deb`) 
   - Encrypted P2P room signaling, anti-spoofing, per-peer flood rate limiting (`15 msg / 10s`), automatic outbound secret-leak redaction (`opd_`, `ghp_`, `sk-`, `PRIVATE KEY`), and per-IP write rate limiting (`60/min`) on `relay-worker`.
 - **Zero-Quota WebRTC P2P Realtime + 5-Minute Offline Mailbox:** Live group chat between DKG Sidekick and OpenDKG Workspace now runs directly peer-to-peer over WebRTC (`trystero` + free Cloudflare/Google STUN) with **zero server quota** and **no local DKG node required**. Background polling of `relay.opendkg.org` (Cloudflare D1) is reduced by **96.7%** (from 10s to a 5-minute offline-mailbox sync), comfortably supporting 1,000+ active users at \$0.
 - **Plain Everyday Labels & Adaptive Compact Composer:** Simplified mode headers, onboarding banners, and sync settings; bottom input box is sleek and compact in `sidebar` mode and slightly trimmer in `expanded` mode.
-- **1-Shot OpenDKG Workspace Installer:** Auto-detects Windows, macOS, or Linux in `Settings → Connections` to install or launch OpenDKG Workspace in one click.
+- **1-Shot OpenDKG Workspace Installer:** Auto-detects Windows, macOS, or Linux in `Settings â†’ Connections` to install or launch OpenDKG Workspace in one click.
 
 ---
 
@@ -41,10 +41,10 @@ Or download installers directly (`.exe` / `.msi`, `.dmg`, `.AppImage` / `.deb`) 
 
 Modern workflows scatter context across sticky notes, screenshot tools, chat apps, and disconnected AI coding agents that forget everything between sessions. **DKG Sidekick** brings them together on your own machine:
 
-1. **Personal Working Memory:** Capture notes, stickies, timed reminders, structured plans, clipboard snapshots, and region/window screenshots into a fast local SQLite vault — and optionally promote key items to **OriginTrail DKG V10 Working Memory (WM)**.
-2. **Encrypted Human + AI Team Groups:** Run encrypted team rooms over **DKG V10 Shared Working Memory (SWM)** where teammates and AI agents collaborate in the same thread — with compact collapsible message tabs, search, filters, Slow Mode, anti-abuse protection, and Owner/Admin moderation queues.
+1. **Personal Working Memory:** Capture notes, stickies, timed reminders, structured plans, clipboard snapshots, and region/window screenshots into a fast local SQLite vault â€” and optionally promote key items to **OriginTrail DKG V10 Working Memory (WM)**.
+2. **Encrypted Human + AI Team Groups:** Run encrypted team rooms over **DKG V10 Shared Working Memory (SWM)** where teammates and AI agents collaborate in the same thread â€” with compact collapsible message tabs, search, filters, Slow Mode, anti-abuse protection, and Owner/Admin moderation queues.
 3. **Guarded AI Agent Handoffs & ToS-Safe MCP:** Bridge your local workspace to AI coding tools (**Claude Code**, **Cursor**, **OpenCode**, or any MCP client) using official MCP configs, with built-in command guardrails and optional **Umanitek Agent Blackbox** pre-execution inspection.
-4. **Zero-Setup Local DKG V10 & Phone Companion:** Bootstrap a local OriginTrail DKG V10 node in one click (bundled npm runtime — no global Node.js required) and pair your Android or iOS phone over local Wi-Fi as an installable PWA.
+4. **Zero-Setup Local DKG V10 & Phone Companion:** Bootstrap a local OriginTrail DKG V10 node in one click (bundled npm runtime â€” no global Node.js required) and pair your Android or iOS phone over local Wi-Fi as an installable PWA.
 
 ---
 
@@ -82,21 +82,21 @@ Configure your local sidecar daemon, OriginTrail DKG V10 node, ToS-safe MCP harn
   - Receiver-controlled approval policies, command analysis, and optional **Umanitek Agent Blackbox** integration.
   - **Layered protection, not an OS sandbox:** a command you approve runs with your user rights and can reach anything your account can, not only the working folder. See [Agent Handoff Protection](#agent-handoff-protection).
   - Zero-gas P2P messaging and session handoffs over OriginTrail DKG V10.
-- **Connect a Phone (PWA Pairing):** Generate a 6-digit pairing code in Settings to open DKG Sidekick on your Android or iOS phone over your local Wi-Fi — no app store or cloud relay required.
+- **Connect a Phone (PWA Pairing):** Generate a 6-digit pairing code in Settings to open DKG Sidekick on your Android or iOS phone over your local Wi-Fi â€” no app store or cloud relay required.
 - **Zero Telemetry:** No analytics, no crash reporting servers, no advertising IDs, and no tracking profiles. Everything stays on your device unless you explicitly sync to a DKG node or group.
 
 ---
 
 ## Installation
 
-### Windows 10 / 11 (x64) — Recommended
+### Windows 10 / 11 (x64) â€” Recommended
 
 1. Download **`DKG.Sidekick_1.5.6_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/a-51-50/DKG-Sidekick/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
    ```powershell
    Get-FileHash ".\DKG.Sidekick_1.5.6_x64-setup.exe" -Algorithm SHA256
    ```
-3. Run the installer. If Windows SmartScreen warns about an unknown publisher, click **More info → Run anyway** (builds are not yet code-signed).
+3. Run the installer. If Windows SmartScreen warns about an unknown publisher, click **More info â†’ Run anyway** (builds are not yet code-signed).
 4. Launch **DKG Sidekick** from the Start menu.
 
 > **Clean-machine DKG V10 support:** The Windows installer bundles both the Node.js 22 sidecar runtime and an embedded `npm` runtime (`npm-runtime.tar.gz`), so one-click local DKG V10 installation works even on machines without Node.js installed.
@@ -107,7 +107,7 @@ Linux (X11/Wayland) and macOS desktop builds are supported from source via Tauri
 
 ### Android & iOS (Phone Companion)
 
-1. Open **DKG Sidekick** on your desktop → **Settings → Connect a Phone (PWA Pairing)**.
+1. Open **DKG Sidekick** on your desktop â†’ **Settings â†’ Connect a Phone (PWA Pairing)**.
 2. Click **Generate Pairing Code** and open the displayed local Wi-Fi URL on your phone's browser.
 3. Enter the 6-digit code and choose **Add to Home Screen** for a full-screen mobile companion.
 
@@ -125,7 +125,7 @@ cd DKG-Sidekick/packages/auth-worker
 npx wrangler deploy
 ```
 
-Then open **DKG Sidekick → Settings → Connections → OpenDKG Cloud Relay**, paste your deployed Worker URL (for example `https://relay.yourdomain.com`), and click **Save**.
+Then open **DKG Sidekick â†’ Settings â†’ Connections â†’ OpenDKG Cloud Relay**, paste your deployed Worker URL (for example `https://relay.yourdomain.com`), and click **Save**.
 
 ---
 
@@ -133,7 +133,7 @@ Then open **DKG Sidekick → Settings → Connections → OpenDKG Cloud Relay**,
 
 Like [Axiom](https://opendkg.org/axiom/), **DKG Sidekick** is built within **OpenDKG** on top of two core ecosystem technologies:
 
-- **OriginTrail DKG V10 (`@origintrail-official/dkg`):** Powers personal Working Memory (`WM`), encrypted Shared Working Memory (`SWM`) team groups, zero-gas P2P messaging, and verifiable session handoffs — installable locally in one click via the bundled npm runtime.
+- **OriginTrail DKG V10 (`@origintrail-official/dkg`):** Powers personal Working Memory (`WM`), encrypted Shared Working Memory (`SWM`) team groups, zero-gas P2P messaging, and verifiable session handoffs â€” installable locally in one click via the bundled npm runtime.
 - **Umanitek Agent Blackbox (`umanitek/agent-blackbox`):** Provides pre-execution agent safety and guardrails alongside DKG Sidekick's built-in fast-path rules, inspecting commands, prompt injections, and group handoffs before an agent executes them.
 
 ---
@@ -148,7 +148,7 @@ DKG Sidekick does **not** run agents in an OS sandbox. An agent that you allow t
 | 2. Working folder you chose | The agent starts in an empty per-handoff scratch folder under the daemon data dir, or in one of your `workspaceRoots`. A sender's `repoPath` is used only if it resolves inside one of your roots. OpenCode is told to refuse paths outside that folder (`external_directory: deny`): it refuses literal outside paths, `cd ..` and symlinks before running. It does **not** catch a path that an approved command builds while it runs (for example a Python one-liner), so once you approve a command it can reach anything your user account can, until OS-level isolation (#201) exists. |
 | 3. Every shell, edit and web step asks you | Each OpenCode session gets permission rules: read-only tools run, everything else is `ask`. Each ask becomes a DKG Sidekick approval showing the exact command or file; *Approve* answers `once`, never `always`. Optional: `allowEditsWithoutAsking` for your own and trusted handoffs (shell and web still ask). |
 | 4. Command check (last line) | Each real command is parsed (quotes, `sh -c`, `cmd /c`, `powershell -enc`, `xargs`, Unicode tricks). Disk wipes, home/drive/system roots, shutdown and downloaded or decoded scripts piped into a shell are refused even if approved (`COMMAND_DENIED`). Other destructive commands are marked *Destructive* before you approve. Words and ordinary destructive commands in instructions never block a run; they add a start approval. Instructions that contain a refused command are blocked by Blackbox Guard. |
-| 5. Limits | `maxSteps` counts real tool calls, `stepTimeoutMs` bounds each step, three identical errors trip the circuit breaker. In each case the run ends (`failed`/`circuit_broken` with `endReason`) and OpenCode is told to abort. Output is capped: the run result keeps at most 64 KB (head and tail, with `…[output truncated, N bytes omitted]…`), an error 4 KB, one log line 4 KB and all log lines of a run 256 KB. The full result is stored once, in the run; the log keeps a 1 KB preview per step. |
+| 5. Limits | `maxSteps` counts real tool calls, `stepTimeoutMs` bounds each step, three identical errors trip the circuit breaker. In each case the run ends (`failed`/`circuit_broken` with `endReason`) and OpenCode is told to abort. Output is capped: the run result keeps at most 64 KB (head and tail, with `â€¦[output truncated, N bytes omitted]â€¦`), an error 4 KB, one log line 4 KB and all log lines of a run 256 KB. The full result is stored once, in the run; the log keeps a 1 KB preview per step. |
 
 Runs are submitted to OpenCode once (`prompt_async`); completion is reported only when OpenCode says the session is idle, with its real output. An unreachable or unsupported OpenCode (2.x) fails the run (`endReason: executor_unavailable`). Each handoff has at most one active run (`409` on a second `/run`). After a daemon restart, unfinished runs end as `interrupted` (runs still waiting for their start approval stay approvable). Any unfinished run can be cancelled (`POST /api/handoffs/:runId/cancel`).
 
@@ -180,12 +180,12 @@ DKG Sidekick is a monorepo with four main layers:
 
 ## Documentation
 
-- [docs/REPO_DROP_IN_KIT.md](docs/REPO_DROP_IN_KIT.md) — Drop-in `.mcp.json` and `AGENTS.md` template for IDE-first teams (OpenChamber, OpenBot, Cursor, Claude Code, VS Code)
-- [docs/DESKTOP_DAEMON.md](docs/DESKTOP_DAEMON.md) — Bundled sidecar daemon lifecycle, orphan reaping, and supervision
-- [docs/PROTOCOL.md](docs/PROTOCOL.md) — Wire formats, actor identities, invite cards, inbox semantics, and handoff guardrails
-- [docs/V10-MESSAGING-HANDOFF.md](docs/V10-MESSAGING-HANDOFF.md) — OriginTrail DKG V10 zero-gas messaging, encrypted groups, and session handoffs
-- [docs/VAULT.md](docs/VAULT.md) — OS keystore placement, AES-256-GCM vault encryption, and threat model
-- [docs/LICENSING.md](docs/LICENSING.md) — `GPL-3.0-or-later` licensing and bundled/optional runtime notices
+- [docs/REPO_DROP_IN_KIT.md](docs/REPO_DROP_IN_KIT.md) â€” Drop-in `.mcp.json` and `AGENTS.md` template for IDE-first teams (OpenChamber, OpenBot, Cursor, Claude Code, VS Code)
+- [docs/DESKTOP_DAEMON.md](docs/DESKTOP_DAEMON.md) â€” Bundled sidecar daemon lifecycle, orphan reaping, and supervision
+- [docs/PROTOCOL.md](docs/PROTOCOL.md) â€” Wire formats, actor identities, invite cards, inbox semantics, and handoff guardrails
+- [docs/V10-MESSAGING-HANDOFF.md](docs/V10-MESSAGING-HANDOFF.md) â€” OriginTrail DKG V10 zero-gas messaging, encrypted groups, and session handoffs
+- [docs/VAULT.md](docs/VAULT.md) â€” OS keystore placement, AES-256-GCM vault encryption, and threat model
+- [docs/LICENSING.md](docs/LICENSING.md) â€” `GPL-3.0-or-later` licensing and bundled/optional runtime notices
 
 ---
 
@@ -232,4 +232,4 @@ Installers are written to `src-tauri/target/release/bundle/`.
 
 - Website: [opendkg.org](https://opendkg.org/)
 - Repository: [github.com/OpenDKG/DKG-Sidekick](https://github.com/OpenDKG/DKG-Sidekick)
-- Support OpenDKG: [opendkg.org/donate](https://opendkg.org/donate/)
+- Support OpenDKG: [opendkg.org/support](https://opendkg.org/support/)
