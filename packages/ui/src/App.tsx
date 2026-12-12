@@ -4273,6 +4273,7 @@ export function App() {
                   {activeMode !== 'group' && (
                     <MagicInput
                       activeMode={activeMode}
+                      compact={windowMode === 'sidebar'}
                       sendBlockedHint={
                         activeMode === 'message' &&
                         (selectedRecipients.length > 0 ? selectedRecipients : [selectedRecipient]).every(

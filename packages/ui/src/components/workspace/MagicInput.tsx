@@ -89,6 +89,7 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 
 interface MagicInputProps {
   activeMode: WorkspaceMode;
+  compact?: boolean;
   daemonOnline?: boolean;
   selfIdentity: ActorIdentity;
   localAgents: ActorIdentity[];
@@ -144,6 +145,7 @@ interface PortalMenuCoords {
 
 export function MagicInput({
   activeMode,
+  compact = false,
   daemonOnline = false,
   selfIdentity,
   localAgents,
@@ -219,12 +221,15 @@ export function MagicInput({
   // Instant <1 ms Micro-Tools evaluation
   const microToolResult = useMemo(() => evaluateMicroTool(text), [text]);
 
+  const minComposerHeight = compact ? 24 : 34;
+  const maxComposerHeight = compact ? 96 : 140;
+
   useEffect(() => {
     const syncHeight = () => {
       const el = composerTextareaRef.current;
       if (!el) return;
       el.style.height = 'auto';
-      el.style.height = `${Math.min(180, Math.max(44, el.scrollHeight))}px`;
+      el.style.height = `${Math.min(maxComposerHeight, Math.max(minComposerHeight, el.scrollHeight))}px`;
     };
     syncHeight();
     const el = composerTextareaRef.current;
@@ -232,7 +237,7 @@ export function MagicInput({
     const ro = new ResizeObserver(() => syncHeight());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [text, activeMode]);
+  }, [text, activeMode, minComposerHeight, maxComposerHeight]);
 
   useEffect(() => {
     if (injectedText?.text && injectedText.nonce !== consumedInjectionNonce) {
@@ -742,7 +747,10 @@ export function MagicInput({
 
   return (
     <div
-      className="relative rounded-[20px] p-2.5 cozy-morph"
+      className={cn(
+        'relative cozy-morph',
+        compact ? 'rounded-[16px] px-2 py-1.5' : 'rounded-[18px] p-2',
+      )}
       style={{
         background: 'var(--surface-card)',
         border: `1px solid ${focused || voiceActive ? `${modeTheme.accentHex}88` : 'rgba(255, 255, 255, 0.08)'}`,
@@ -1012,7 +1020,7 @@ export function MagicInput({
         <textarea
           ref={composerTextareaRef}
           data-composer="true"
-          rows={2}
+          rows={1}
           value={text}
           // Locked only while saving, so the saved text and the box cannot drift apart.
           readOnly={submitting}
@@ -1020,7 +1028,7 @@ export function MagicInput({
             setText(e.target.value);
             onTypingChange(e.target.value.trim().length > 0);
           }}
-          style={{ minHeight: '44px', maxHeight: '180px' }}
+          style={{ minHeight: `${minComposerHeight}px`, maxHeight: `${maxComposerHeight}px` }}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
@@ -1028,7 +1036,10 @@ export function MagicInput({
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholderByMode[activeMode]}
-          className="w-full resize-none bg-transparent text-[13px] leading-snug text-white placeholder:text-slate-500 focus:outline-none"
+          className={cn(
+            'w-full resize-none bg-transparent leading-snug text-white placeholder:text-slate-500 focus:outline-none',
+            compact ? 'text-[12px]' : 'text-[13px]',
+          )}
         />
       </div>
 
@@ -1040,7 +1051,12 @@ export function MagicInput({
       )}
 
       {/* Bottom toolbar: + DropShelf + Recipient + DKG Layer + Voice + Crisp Send (single balanced row) */}
-      <div className="mt-2 flex flex-nowrap items-center justify-between gap-1.5 border-t border-white/[0.08] pt-2">
+      <div
+        className={cn(
+          'flex flex-nowrap items-center justify-between gap-1.5 border-t border-white/[0.08]',
+          compact ? 'mt-1 pt-1' : 'mt-1.5 pt-1.5',
+        )}
+      >
         <div className="relative flex min-w-0 flex-1 flex-nowrap items-center gap-1">
           {/* Clean + DropShelf trigger */}
           <button
