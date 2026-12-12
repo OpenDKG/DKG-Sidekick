@@ -1,4 +1,4 @@
-﻿# DKG Sidekick
+# DKG Sidekick
 
 **Your local-first floating desktop companion for humans, working memory, encrypted team groups, and AI agents â€” built with OriginTrail DKG V10 and Umanitek Agent Blackbox.**
 
