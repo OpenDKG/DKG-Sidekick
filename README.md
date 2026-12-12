@@ -18,7 +18,16 @@ irm https://raw.githubusercontent.com/OpenDKG/DKG-Sidekick/main/scripts/install.
 curl -fsSL https://raw.githubusercontent.com/OpenDKG/DKG-Sidekick/main/scripts/install.sh | bash
 ```
 
-Or download installers directly (`.exe` / `.msi`, `.dmg`, `.AppImage` / `.deb`) from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
+Or download installers directly (`.exe` / `.msi`, `.dmg`, `.AppImage` / `.deb`) from [GitHub Releases](https://github.com/a-51-50/DKG-Sidekick/releases/latest).
+
+---
+
+## What's New in v1.5.5
+
+- **Zero-Quota WebRTC P2P Realtime + 5-Minute Offline Mailbox:** Live group chat between DKG Sidekick and OpenDKG Workspace now runs directly peer-to-peer over WebRTC (`trystero` + free Cloudflare/Google STUN) with **zero server quota** and **no local DKG node required**. Background polling of `relay.opendkg.org` (Cloudflare D1) is reduced by **96.7%** (from 10s to a 5-minute offline-mailbox sync), comfortably supporting 1,000+ active users at \$0.
+- **Plain Everyday Labels (Zero Jargon):** Simplified mode headers, onboarding banners, and sync settings (`Automatic Sync`, `My Notes`, `Pinboard`, `Reminders`, `Checklists`, `Private Chat`, `Team Rooms`, `AI Tasks`) so anyone can start immediately.
+- **Adaptive Compact Composer:** The bottom input box is sleek and compact in `sidebar` mode and slightly trimmer in `expanded` mode to give your notes, plans, and chats more breathing room.
+- **1-Shot OpenDKG Workspace Installer:** Auto-detects Windows, macOS, or Linux in `Settings → Connections` to install or launch OpenDKG Workspace in one click.
 
 ---
 
@@ -80,10 +89,10 @@ Configure your local sidecar daemon, OriginTrail DKG V10 node, ToS-safe MCP harn
 
 ### Windows 10 / 11 (x64) — Recommended
 
-1. Download **`DKG.Sidekick_1.5.0_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/OpenDKG/DKG-Sidekick/releases/latest).
+1. Download **`DKG.Sidekick_1.5.5_x64-setup.exe`** (recommended) or the `.msi` installer from [GitHub Releases](https://github.com/a-51-50/DKG-Sidekick/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash ".\DKG.Sidekick_1.5.0_x64-setup.exe" -Algorithm SHA256
+   Get-FileHash ".\DKG.Sidekick_1.5.5_x64-setup.exe" -Algorithm SHA256
    ```
 3. Run the installer. If Windows SmartScreen warns about an unknown publisher, click **More info → Run anyway** (builds are not yet code-signed).
 4. Launch **DKG Sidekick** from the Start menu.
