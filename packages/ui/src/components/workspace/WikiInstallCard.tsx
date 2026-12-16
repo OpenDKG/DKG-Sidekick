@@ -110,7 +110,7 @@ export function WikiInstallCard({ accentHex }: WikiInstallCardProps) {
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
           <BookOpen size={13} style={{ color: accentHex }} />
-          <span>OpenDKG Workspace (DKG-Wiki)</span>
+          <span>DKG Workspace</span>
         </span>
         <span
           className="font-mono-axiom text-[10px] font-semibold"
