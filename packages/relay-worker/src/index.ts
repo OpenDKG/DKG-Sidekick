@@ -215,7 +215,41 @@ async function readNetworkStats(env: RelayWorkerEnv, findingsCount: number) {
   };
 }
 
+const READ_CACHE_TTL_MS = 60_000;
+const READ_CACHE_SECONDS = 60;
+
+interface CachedJsonEntry {
+  body: string;
+  expiresAt: number;
+}
+
+let healthCache: CachedJsonEntry | null = null;
+const findingsCache = new Map<number, CachedJsonEntry>();
+
+function invalidateFindingsCaches(): void {
+  healthCache = null;
+  findingsCache.clear();
+}
+
+function cachedJsonResponse(body: string): Response {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': `public, max-age=${READ_CACHE_SECONDS}, s-maxage=${READ_CACHE_SECONDS}`,
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+      'access-control-allow-headers': 'content-type, authorization, if-none-match',
+    },
+  });
+}
+
 async function handleHealth(env: RelayWorkerEnv): Promise<Response> {
+  const now = Date.now();
+  if (healthCache && healthCache.expiresAt > now) {
+    return cachedJsonResponse(healthCache.body);
+  }
+
   const counts = await env.DB.prepare(
     `SELECT
        COUNT(*) AS total,
@@ -227,7 +261,7 @@ async function handleHealth(env: RelayWorkerEnv): Promise<Response> {
   const queuedCount = Number(counts?.queued ?? 0);
   const networkStats = await readNetworkStats(env, findingsCount);
 
-  return jsonResponse({
+  const body = JSON.stringify({
     ok: true,
     service: 'opendkg-relay',
     version: env.RELAY_VERSION ?? '2.0.0',
@@ -255,11 +289,21 @@ async function handleHealth(env: RelayWorkerEnv): Promise<Response> {
     ],
     networkStats,
   });
+
+  healthCache = { body, expiresAt: now + READ_CACHE_TTL_MS };
+  return cachedJsonResponse(body);
 }
 
 async function handleGetFindings(url: URL, env: RelayWorkerEnv): Promise<Response> {
   const rawLimit = Number(url.searchParams.get('limit') ?? '100');
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.floor(rawLimit)), 500) : 100;
+
+  const now = Date.now();
+  const hit = findingsCache.get(limit);
+  if (hit && hit.expiresAt > now) {
+    return cachedJsonResponse(hit.body);
+  }
+
   const rows = await env.DB.prepare(
     `SELECT id, context_graph_id, indicator, indicator_type, category, severity,
             summary, source_component, observed_utc, received_utc, dkg_status
@@ -270,11 +314,17 @@ async function handleGetFindings(url: URL, env: RelayWorkerEnv): Promise<Respons
     .bind(limit)
     .all();
 
-  return jsonResponse({
+  const body = JSON.stringify({
     ok: true,
     count: rows.results.length,
     items: rows.results,
   });
+
+  if (findingsCache.size > 16) {
+    findingsCache.clear();
+  }
+  findingsCache.set(limit, { body, expiresAt: now + READ_CACHE_TTL_MS });
+  return cachedJsonResponse(body);
 }
 
 async function handleSubmitFinding(request: Request, env: RelayWorkerEnv): Promise<Response> {
@@ -887,7 +937,11 @@ export async function handleRelayRequest(
     return handleGetFindings(url, env);
   }
   if (request.method === 'POST' && pathname === '/v1/findings') {
-    return handleSubmitFinding(request, env);
+    const resp = await handleSubmitFinding(request, env);
+    if (resp.ok) {
+      invalidateFindingsCaches();
+    }
+    return resp;
   }
   if (request.method === 'GET' && pathname === '/v1/blackbox/ruleset') {
     return handleGetBlackboxRuleset(request, env);
