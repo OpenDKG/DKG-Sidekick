@@ -522,7 +522,7 @@ function DkgWikiPopover({
         return;
       }
       if (res.ok) {
-        setPromoteFeedback({ ok: true, text: 'Sent latest note/plan to DKG-Wiki.' });
+        setPromoteFeedback({ ok: true, text: 'Sent latest note/plan to DKG Swarm.' });
       } else if (res.needsToken) {
         setConfigOpen(true);
         setPromoteFeedback({
@@ -530,12 +530,12 @@ function DkgWikiPopover({
           text: res.error || 'Bearer token required — add token below.',
         });
       } else {
-        setPromoteFeedback({ ok: false, text: res.error || 'Could not reach DKG-Wiki.' });
+        setPromoteFeedback({ ok: false, text: res.error || 'Could not reach DKG Swarm.' });
       }
     } catch (err) {
       setPromoteFeedback({
         ok: false,
-        text: err instanceof Error ? err.message : 'Failed to send to DKG-Wiki.',
+        text: err instanceof Error ? err.message : 'Failed to send to DKG Swarm.',
       });
     } finally {
       setPromoting(false);
@@ -552,7 +552,7 @@ function DkgWikiPopover({
         ...(clearToken ? { clearToken: true } : wikiTokenInput.trim() ? { token: wikiTokenInput.trim() } : {}),
       });
       setWikiTokenInput('');
-      setPromoteFeedback({ ok: true, text: 'DKG-Wiki settings saved.' });
+      setPromoteFeedback({ ok: true, text: 'DKG Swarm settings saved.' });
     } catch (err) {
       setPromoteFeedback({
         ok: false,
@@ -569,7 +569,7 @@ function DkgWikiPopover({
         <motion.div
           ref={popoverRef}
           role="dialog"
-          aria-label="DKG-Wiki Advanced Mode"
+          aria-label="DKG Swarm Workspace"
           initial={{ opacity: 0, x: -6, scale: 0.96 }}
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: -6, scale: 0.96 }}
@@ -589,12 +589,12 @@ function DkgWikiPopover({
               className="font-mono-axiom text-[9px] font-bold uppercase tracking-[0.16em]"
               style={{ color: accentHex }}
             >
-              DKG-Wiki · Advanced Mode
+              DKG Swarm · Workspace
             </span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close DKG-Wiki popover"
+              aria-label="Close DKG Swarm popover"
               className="cursor-pointer rounded-md p-0.5 text-slate-400 hover:bg-white/[0.08] hover:text-white"
             >
               <X size={11} />
@@ -621,7 +621,7 @@ function DkgWikiPopover({
           {!reachable && (
             <div className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2">
               <p className="text-[10px] leading-relaxed text-slate-300">
-                Fast mode here · Advanced team wiki in OpenDKG/DKG-Wiki
+                Fast mode here · Full team workspace &amp; missions in DKG Swarm
               </p>
               <button
                 type="button"
@@ -642,7 +642,7 @@ function DkgWikiPopover({
               style={{ backgroundColor: accentHex }}
             >
               <ExternalLink size={12} />
-              <span>Open DKG-Wiki (Advanced Mode)</span>
+              <span>Open DKG Swarm (Workspace)</span>
             </button>
 
             <button
@@ -657,7 +657,7 @@ function DkgWikiPopover({
               }
             >
               <Send size={11} style={{ color: accentHex }} />
-              <span>{promoting ? 'Sending…' : 'Send Latest Note/Plan to Wiki'}</span>
+              <span>{promoting ? 'Sending…' : 'Send Latest Note/Plan to Swarm'}</span>
             </button>
           </div>
 
@@ -680,7 +680,7 @@ function DkgWikiPopover({
             className="mt-2 inline-flex cursor-pointer items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-white"
           >
             {configOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-            <span>Wiki URL &amp; Token</span>
+            <span>Swarm URL &amp; Token</span>
           </button>
 
           {configOpen && (
@@ -977,8 +977,8 @@ export function CaptureSideRail({
             setCalcOpen(false);
             setWikiOpen((o) => !o);
           }}
-          aria-label="DKG-Wiki Advanced Mode"
-          title="DKG-Wiki (Advanced Mode)"
+          aria-label="DKG Swarm Workspace"
+          title="DKG Swarm (Workspace)"
           aria-expanded={wikiOpen}
           className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
           style={

@@ -3368,7 +3368,7 @@ export function App() {
                     if (!candidate) return null;
                     const res = await daemonApi.promoteToWiki({ itemId: candidate.id });
                     if (res.ok) {
-                      showBanner(`Sent "${candidate.title}" to DKG-Wiki`);
+                      showBanner(`Sent "${candidate.title}" to DKG Swarm`);
                     }
                     return res;
                   }}

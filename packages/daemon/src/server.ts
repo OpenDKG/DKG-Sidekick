@@ -80,6 +80,7 @@ import { SessionHandoffEngine } from './messaging/session-handoff-engine.js';
 import { V10MessagingService } from './messaging/v10-messaging-service.js';
 import {
   connectHarness,
+  connectSwarmMcp,
   detectHarnesses,
   disconnectHarness,
   type HarnessId,
@@ -417,6 +418,7 @@ const INSTALL_ONLY_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ['POST', '/api/auth/key/backup/confirm'],
   ['PUT', '/api/settings'],
   ['PATCH', '/api/wiki/settings'],
+  ['PATCH', '/api/swarm/settings'],
   ['PATCH', '/api/updates/settings'],
   ['PUT', '/api/handoffs/policy'],
   // #219: installing/starting/stopping/repairing managed services & host OS actions are desktop-only.
@@ -1094,7 +1096,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         return;
       }
 
-      const harnessConnectMatch = /^\/api\/harnesses\/([a-z0-9-]+)\/(connect|disconnect)$/.exec(
+      const harnessConnectMatch = /^\/api\/harnesses\/([a-z0-9-]+)\/(connect|disconnect|connect-swarm)$/.exec(
         pathname,
       );
       if (method === 'POST' && harnessConnectMatch) {
@@ -1110,10 +1112,19 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
           bearerToken: installToken,
         };
         try {
+          let swarmMcpUrl: string | undefined;
+          if (action === 'connect-swarm') {
+            const raw = await readJsonBody(req, SMALL_JSON_BODY_BYTES).catch(() => ({}));
+            if (raw && typeof raw === 'object' && typeof (raw as { url?: unknown }).url === 'string') {
+              swarmMcpUrl = (raw as { url: string }).url;
+            }
+          }
           const result =
             action === 'connect'
               ? await connectHarness(harnessId, detectOpts)
-              : await disconnectHarness(harnessId, detectOpts);
+              : action === 'connect-swarm'
+                ? await connectSwarmMcp(harnessId, { ...detectOpts, swarmMcpUrl })
+                : await disconnectHarness(harnessId, detectOpts);
           sendJson(res, 200, result);
         } catch (err) {
           sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
@@ -3406,15 +3417,15 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
       }
 
       // -----------------------------------------------------------------------
-      // v1.0 DKG-Wiki Advanced Mode Bridge
+      // DKG Swarm Workspace Bridge (backward-compatible with /api/wiki/*)
       // -----------------------------------------------------------------------
-      if (method === 'GET' && pathname === '/api/wiki/status') {
+      if (method === 'GET' && (pathname === '/api/wiki/status' || pathname === '/api/swarm/status')) {
         const status = await wikiBridge.getStatus();
         sendJson(res, 200, status);
         return;
       }
 
-      if (method === 'PATCH' && pathname === '/api/wiki/settings') {
+      if (method === 'PATCH' && (pathname === '/api/wiki/settings' || pathname === '/api/swarm/settings')) {
         const rawBody = await readJsonBody(req, SMALL_JSON_BODY_BYTES);
         const input = UpdateWikiSettingsSchema.parse(rawBody);
         let status: Awaited<ReturnType<DkgWikiBridge['updateSettings']>>;
@@ -3432,7 +3443,7 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
         return;
       }
 
-      if (method === 'POST' && pathname === '/api/wiki/promote') {
+      if (method === 'POST' && (pathname === '/api/wiki/promote' || pathname === '/api/swarm/promote')) {
         const rawBody = await readJsonBody(req, MEDIUM_JSON_BODY_BYTES);
         const input = WikiPromoteSchema.parse(rawBody);
         let item: WorkspaceItem;
@@ -3464,6 +3475,71 @@ export function createDaemonApp(options: CreateDaemonAppOptions = {}): DaemonApp
           status: input.status,
         });
         sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/swarm/push') {
+        const rawBody = await readJsonBody(req, SMALL_JSON_BODY_BYTES);
+        const parsed = z
+          .object({
+            mode: z.enum(['note', 'sticky', 'plan', 'reminder', 'handoff']).default('note'),
+            title: z.string().min(1).max(160),
+            body: z.string().max(4000).default(''),
+            dueAt: z.string().optional(),
+            tags: z.array(z.string().max(32)).max(8).optional(),
+            source: z.string().max(120).optional(),
+          })
+          .parse(rawBody);
+        const settings = store.getRuntimeSettings(config);
+        const scan = await guard.scan({
+          text: `${parsed.title}\n${parsed.body}`,
+          source: 'swm_inbound',
+          mode: settings.guardMode,
+          trustLevel: 'external',
+        });
+        if (scan.findings.length > 0) {
+          recordSecurityEvent('swm_inbound', scan, {
+            actorHandle: parsed.source ?? 'dkg-swarm',
+          });
+        }
+        if (scan.action === 'block' || scan.action === 'quarantine') {
+          sendJson(res, 403, { error: 'Blocked by Blackbox security guard', scan });
+          return;
+        }
+        const self = store.getSelfIdentity();
+        const metaParts: string[] = [];
+        if (parsed.source) metaParts.push(`source: ${parsed.source}`);
+        if (parsed.tags && parsed.tags.length > 0) metaParts.push(`tags: ${parsed.tags.join(', ')}`);
+        const bodyWithSource =
+          metaParts.length > 0
+            ? `${parsed.body}${parsed.body ? '\n\n' : ''}— ${metaParts.join(' · ')}`
+            : parsed.body;
+        const item = store.createItem(
+          {
+            mode: parsed.mode,
+            title: parsed.title,
+            body: bodyWithSource,
+            dueAt: parsed.dueAt,
+            visibility: 'private',
+          },
+          {
+            actorId: self.actorId,
+            handle: self.handle,
+            kind: 'agent',
+          },
+        );
+        broadcast({ type: 'item_created', item });
+        broadcast({
+          type: 'peek_notification',
+          id: `peek_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+          mode: item.mode,
+          title: item.title,
+          body: item.body || `Pushed from ${parsed.source ?? 'DKG Swarm'}`,
+          itemId: item.id,
+          actionLabel: 'Open',
+          timestamp: new Date().toISOString(),
+        });
+        sendJson(res, 201, { ok: true, item, scan });
         return;
       }
 

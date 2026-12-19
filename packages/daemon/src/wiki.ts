@@ -5,7 +5,9 @@ import { isHttpsOrLoopbackUrl } from './access-control.js';
 import { LocalSecretVault } from './vault.js';
 
 export const DEFAULT_DKG_WIKI_URL = 'http://127.0.0.1:3929';
+export const DEFAULT_DKG_SWARM_URL = 'https://www.dkgswarm.com';
 export const DKG_WIKI_REPO_URL = 'https://github.com/OpenDKG/DKG-Wiki';
+export const DKG_SWARM_REPO_URL = 'https://github.com/OpenDKG/DKG-Wiki';
 
 const SETTING_WIKI_URL = 'dkgWikiUrl';
 const SETTING_WIKI_TOKEN_ENC = 'dkgWikiTokenEnc';
@@ -414,3 +416,7 @@ export class DkgWikiBridge {
     }
   }
 }
+
+/** Forward-compatible alias for the rebranded DKG Swarm Workspace bridge. */
+export { DkgWikiBridge as DkgSwarmBridge };
+export type DkgSwarmStatus = DkgWikiStatus;

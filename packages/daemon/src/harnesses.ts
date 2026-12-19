@@ -699,3 +699,57 @@ export async function disconnectHarness(
     message: `Disconnected DKG Mini from ${target.name} (${target.configPath}).`,
   };
 }
+
+export const DEFAULT_SWARM_MCP_URL = 'https://www.dkgswarm.com/mcp';
+
+/**
+ * Registers the remote DKG Swarm Community MCP endpoint (`dkg-swarm`) in a supported
+ * harness config without disturbing existing local `dkg-mini` or third-party MCP entries.
+ */
+export async function connectSwarmMcp(
+  harnessId: HarnessId,
+  options: DetectHarnessesOptions & { swarmMcpUrl?: string } = {},
+): Promise<HarnessMutationResult> {
+  const report = await detectHarnesses(options);
+  const target = report.harnesses.find((h) => h.id === harnessId);
+  if (!target) {
+    throw new Error(`Unknown harness: ${harnessId}`);
+  }
+  const spec = harnessPolicySpec(target.id);
+  if (!spec.canAutoConnect || !spec.topKey || !path.isAbsolute(target.configPath)) {
+    throw new Error(`${target.name} uses manual configuration: ${spec.tosNote}`);
+  }
+
+  const swarmUrl = (options.swarmMcpUrl?.trim() || DEFAULT_SWARM_MCP_URL).replace(/\/+$/, '');
+  const entry =
+    target.id === 'opencode'
+      ? { type: 'remote', url: swarmUrl, enabled: true }
+      : { url: swarmUrl };
+
+  const doc = readExistingJsonObject(target.configPath);
+  const existingSection = doc[spec.topKey];
+  if (
+    existingSection !== undefined &&
+    (typeof existingSection !== 'object' || existingSection === null || Array.isArray(existingSection))
+  ) {
+    throw new Error(`Unexpected "${spec.topKey}" structure in ${target.configPath}.`);
+  }
+
+  const nextSection: Record<string, unknown> = {
+    ...((existingSection as Record<string, unknown> | undefined) ?? {}),
+    'dkg-swarm': entry,
+  };
+  const nextDoc: Record<string, unknown> = {
+    ...doc,
+    [spec.topKey]: nextSection,
+  };
+
+  atomicWriteJsonWithBackup(target.configPath, nextDoc);
+  return {
+    ok: true,
+    harnessId: target.id,
+    connected: true,
+    configPath: target.configPath,
+    message: `Connected ${target.name} to DKG Swarm MCP (${swarmUrl}). Restart ${target.name} to complete OAuth reader setup.`,
+  };
+}
