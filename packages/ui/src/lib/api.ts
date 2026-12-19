@@ -915,7 +915,7 @@ export const daemonApi = {
       },
     ),
 
-  // v1.0 MCP, AI Harnesses, Persistent Auth Sessions, Updates & DKG-Wiki Bridge
+  // v1.0 MCP, AI Harnesses, Persistent Auth Sessions, Updates & DKG Swarm Bridge
   getMcpInfo: () => apiFetch<McpInfoResponse>('/api/mcp/info'),
 
   getHarnesses: () => apiFetch<HarnessesReportResponse>('/api/harnesses'),

@@ -969,7 +969,7 @@ export function CaptureSideRail({
           <Calculator size={13} />
         </button>
 
-        {/* DKG-Wiki Advanced Mode Trigger */}
+        {/* DKG Swarm Advanced Mode Trigger */}
         <button
           ref={wikiBtnRef}
           type="button"
