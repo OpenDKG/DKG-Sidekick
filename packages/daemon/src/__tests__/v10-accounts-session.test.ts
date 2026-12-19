@@ -114,10 +114,10 @@ describe('v1.0/v1.1 shared protocol schemas', () => {
       DkgWikiStatusSchema.parse({
         url: 'http://127.0.0.1:3929',
         reachable: false,
-        repoUrl: 'https://github.com/OpenDKG/DKG-Wiki',
+        repoUrl: 'https://github.com/OpenDKG/dkgswarm',
         hasToken: false,
       }).repoUrl,
-    ).toBe('https://github.com/OpenDKG/DKG-Wiki');
+    ).toBe('https://github.com/OpenDKG/dkgswarm');
 
     const authChangedEvent = DaemonWsEventSchema.parse({
       type: 'auth_session_changed',

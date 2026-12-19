@@ -6,8 +6,8 @@ import { LocalSecretVault } from './vault.js';
 
 export const DEFAULT_DKG_WIKI_URL = 'http://127.0.0.1:3929';
 export const DEFAULT_DKG_SWARM_URL = 'https://www.dkgswarm.com';
-export const DKG_WIKI_REPO_URL = 'https://github.com/OpenDKG/DKG-Wiki';
-export const DKG_SWARM_REPO_URL = 'https://github.com/OpenDKG/DKG-Wiki';
+export const DKG_WIKI_REPO_URL = 'https://github.com/OpenDKG/dkgswarm';
+export const DKG_SWARM_REPO_URL = 'https://github.com/OpenDKG/dkgswarm';
 
 const SETTING_WIKI_URL = 'dkgWikiUrl';
 const SETTING_WIKI_TOKEN_ENC = 'dkgWikiTokenEnc';

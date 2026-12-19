@@ -508,7 +508,7 @@ function DkgWikiPopover({
   if (typeof document === 'undefined') return null;
 
   const wikiUrl = wikiStatus?.url ?? 'http://127.0.0.1:3929';
-  const repoUrl = wikiStatus?.repoUrl ?? 'https://github.com/OpenDKG/DKG-Wiki';
+  const repoUrl = wikiStatus?.repoUrl ?? 'https://github.com/OpenDKG/dkgswarm';
   const reachable = Boolean(wikiStatus?.reachable);
 
   const handlePromote = async () => {
